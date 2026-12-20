@@ -606,9 +606,8 @@ function printDay(list,title){
    <h1>${esc((INIT&&INIT.company)||'')} — buyurtmalar hisoboti</h1><div style="margin-bottom:8px">${esc(title)} · ${act.length} ta buyurtma</div>
    <table>${rows||'<tr><td>Buyurtma yo\'q</td></tr>'}</table>
    <div style="margin-top:12px;border-top:2px solid #000;padding-top:6px"><b>Jami: ${fmt(cash+debt)}</b> · Naqd olindi: ${fmt(cash)} · Qarzga: ${fmt(debt)}<br>Olingan pul: ${esc(payTxt(sum)||'—')}</div></body></html>`;
-  const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
-  const d=f.contentWindow.document;d.open();d.write(html);d.close();
-  setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){toast("Chop etib bo'lmadi",true)}setTimeout(()=>f.remove(),3000)},300)}
+  const w=window.open('','_blank');if(!w){toast("Brauzer yangi oyna ochishga ruxsat bermadi",true);return}
+  w.document.write(html.replace('</body>','<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body>'));w.document.close()}
 function viewToday(pend){
   $('#bar').innerHTML=`<div class="sticky"><div class="in"><button class="btn pri" id="goNew" style="width:100%;font-size:17px;padding:14px">＋ Yangi buyurtma yozish</button></div></div>`;$('#goNew').onclick=()=>{tab='new';render();window.scrollTo(0,0);setTimeout(()=>{const nq=$('#zQ');if(nq)nq.focus()},50)};
   const all=ORD.slice().sort((a,b)=>String(b._d||'').localeCompare(String(a._d||''))||String(b.time||'').localeCompare(String(a.time||'')));const hqw=norm(HQ).split(' ').filter(Boolean);const hqOf=o=>norm([o.no,o.client,o.phone,o.seller,o.note,(o.lines||[]).map(l=>l.name).join(' ')].join(' '));const base=(MINE?all.filter(o=>o.seller===SELLER):all).filter(o=>!hqw.length||hqw.every(w=>hqOf(o).includes(w)));
