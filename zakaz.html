@@ -593,6 +593,22 @@ async function loadMonthCounts(ym){if(!SET||MCB[ym])return;const [y,m]=ym.split(
   if(!need.length)return;MCB[ym]=1;
   try{for(let i=0;i<need.length;i+=8){await Promise.all(need.slice(i,i+8).map(d=>api('list',{date:d}).then(r=>{DAYC[d]={orders:r.orders||[],at:Date.now()}}).catch(()=>{})));saveDC();if(tab==='today'&&CM===ym)updCal()}}
   finally{delete MCB[ym]}}
+/* ---------- kunlik hisobotni printerda chiqarish (A4) ---------- */
+function printDay(list,title){
+  const act=list.filter(o=>o.status!=='cancelled');
+  const sum={uzs:0,humo:0,visa:0,usd:0};act.filter(o=>o.pay!=='debt').forEach(o=>PAYK.forEach(([k])=>{sum[k]+=num((o.paid||{})[k])}));
+  const cash=act.filter(o=>o.pay!=='debt').reduce((a,o)=>a+num(o.total),0),debt=act.filter(o=>o.pay==='debt').reduce((a,o)=>a+num(o.total),0);
+  const td='padding:3px 6px;border-bottom:1px solid #ccc;vertical-align:top';
+  const rows=act.map(o=>`<tr style="background:#eee;font-weight:700"><td style="${td}" colspan="3">${esc(o.no)} · ${esc(o.client||'Naqd mijoz')}${o.phone?' · '+esc(o.phone):''}</td><td style="${td}">${esc(o.time||'')}${o.seller?' · '+esc(o.seller):''}</td><td style="${td};text-align:right">${o.pay==='debt'?'Qarzga':'Naqd'} · ${fmt(num(o.total))}</td></tr>`+
+    (o.lines||[]).map((l,i)=>`<tr><td style="${td};width:24px">${i+1}</td><td style="${td}">${esc(l.name)}</td><td style="${td};text-align:center;width:50px">${esc(l.qty)}</td><td style="${td};text-align:right;width:90px">${fmt(num(l.price))}</td><td style="${td};text-align:right;width:100px">${fmt(num(l.sum!=null?l.sum:r2(num(l.qty)*num(l.price))))}</td></tr>`).join('')+
+    (o.pay!=='debt'&&payTxt(o.paid)?`<tr><td style="${td}" colspan="5"><i>Olingan: ${esc(payTxt(o.paid))}</i></td></tr>`:'')+(o.note?`<tr><td style="${td}" colspan="5"><i>Izoh: ${esc(o.note)}</i></td></tr>`:'')).join('');
+  const html=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:A4;margin:12mm}body{font:12px/1.35 Arial,Helvetica,sans-serif;color:#000}table{width:100%;border-collapse:collapse}tr{page-break-inside:avoid}h1{font-size:16px;margin:0 0 2px}</style></head><body>
+   <h1>${esc((INIT&&INIT.company)||'')} — buyurtmalar hisoboti</h1><div style="margin-bottom:8px">${esc(title)} · ${act.length} ta buyurtma</div>
+   <table>${rows||'<tr><td>Buyurtma yo\'q</td></tr>'}</table>
+   <div style="margin-top:12px;border-top:2px solid #000;padding-top:6px"><b>Jami: ${fmt(cash+debt)}</b> · Naqd olindi: ${fmt(cash)} · Qarzga: ${fmt(debt)}<br>Olingan pul: ${esc(payTxt(sum)||'—')}</div></body></html>`;
+  const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
+  const d=f.contentWindow.document;d.open();d.write(html);d.close();
+  setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){toast("Chop etib bo'lmadi",true)}setTimeout(()=>f.remove(),3000)},300)}
 function viewToday(pend){
   $('#bar').innerHTML=`<div class="sticky"><div class="in"><button class="btn pri" id="goNew" style="width:100%;font-size:17px;padding:14px">＋ Yangi buyurtma yozish</button></div></div>`;$('#goNew').onclick=()=>{tab='new';render();window.scrollTo(0,0);setTimeout(()=>{const nq=$('#zQ');if(nq)nq.focus()},50)};
   const all=ORD.slice().sort((a,b)=>String(b._d||'').localeCompare(String(a._d||''))||String(b.time||'').localeCompare(String(a.time||'')));const hqw=norm(HQ).split(' ').filter(Boolean);const hqOf=o=>norm([o.no,o.client,o.phone,o.seller,o.note,(o.lines||[]).map(l=>l.name).join(' ')].join(' '));const base=(MINE?all.filter(o=>o.seller===SELLER):all).filter(o=>!hqw.length||hqw.every(w=>hqOf(o).includes(w)));
@@ -602,7 +618,7 @@ function viewToday(pend){
   $('#main').innerHTML=`${pend}${LIST_ERR?`<div class="pend">${esc(LIST_ERR)}</div>`:''}<div class="seg" style="margin-bottom:10px"><button data-mine="1" class="${MINE?'on':''}">Meniki (${esc(SELLER)})</button><button data-mine="0" class="${!MINE?'on':''}">Hamma sotuvchilar</button></div>
    <div class="stats"><div><small>Buyurtmalar</small><b>${act.length}</b></div><div><small>Naqd olindi</small><b>${fmt(cash)}</b></div><div><small>Qarzga</small><b>${fmt(debt)}</b></div></div>
    <div class="seg" style="margin-bottom:12px"><button data-df="all" class="${DF==='all'?'on':''}">Hammasi</button><button data-df="wait" class="${DF==='wait'?'on':''}">Berilmagan (${nWait})</button><button data-df="done" class="${DF==='done'?'on':''}">Chiqarildi (${nDone})</button></div>
-   <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap"><h3 style="margin:0">${VR===1?(VD===today()?'Bugun, ':'')+dmy(VD):dmy(shiftDay(VD,-(VR-1)))+' — '+dmy(VD)}</h3><button class="btn sm" id="zRef">Yangilash</button></div>
+   <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap"><h3 style="margin:0">${VR===1?(VD===today()?'Bugun, ':'')+dmy(VD):dmy(shiftDay(VD,-(VR-1)))+' — '+dmy(VD)}</h3><span style="display:flex;gap:6px"><button class="btn sm" id="zPrn">Chop etish</button><button class="btn sm" id="zRef">Yangilash</button></span></div>
    <div class="seg" style="margin-bottom:8px">${[[1,'1 kun'],[3,'3 kun'],[7,'7 kun'],[30,'30 kun'],[90,'90 kun']].map(([n,l])=>`<button data-vr="${n}" class="${VR===n?'on':''}">${l}</button>`).join('')}</div>
    <div id="hzCal" style="margin-bottom:10px">${calHTML()}</div>
    <input type="search" id="zHq" value="${esc(HQ)}" placeholder="Qidirish: mijoz, telefon, buyurtma raqami, mahsulot…" autocomplete="off" style="margin-bottom:8px">
@@ -615,6 +631,7 @@ function viewToday(pend){
      ${c?`<br><button class="btn sm" style="margin-top:6px;color:var(--bad)" data-rm="${esc(o.id)}" title="Jadvaldan butunlay o'chirish">O'chirish</button>`:`<br><button class="btn sm" style="margin-top:6px" data-pdf="${esc(o.id)}" title="Mijoz uchun buyurtma varaqasi (PDF)">PDF</button>`}
      ${c?'':o.delivered?`${linked()?'':`<br><button class="btn sm" style="margin-top:6px" data-undel="${esc(o.id)}">Berilmagan</button>`}${linked()&&o.balans&&o.balans!=='Kutilmoqda'?'':`<br><button class="btn sm" style="margin-top:6px" data-edit="${esc(o.id)}">O'zgartirish</button>`}`:`${linked()?'':`<br><button class="btn sm pri" style="margin-top:6px" data-del="${esc(o.id)}">Chiqarildi ✓</button>`}${linked()&&o.balans&&o.balans!=='Kutilmoqda'?'':`<br><button class="btn sm" style="margin-top:6px" data-edit="${esc(o.id)}">O'zgartirish</button>`}<br><button class="btn sm" style="margin-top:6px" data-cancel="${esc(o.id)}">Bekor qilish</button>`}</div></div>`}).join(''):`<p class="muted">${base.length?"Bu bo'limda buyurtma yo'q.":VR>1?"Bu kunlarda buyurtma bo'lmagan.":VD===today()?"Bugun hali buyurtma yo'q.":"Bu kuni buyurtma bo'lmagan."}</p>`}</div></div>`;
   $('#zRef').onclick=()=>loadToday(false,true);
+  $('#zPrn').onclick=()=>printDay(L,(VR===1?dmy(VD):dmy(shiftDay(VD,-(VR-1)))+' — '+dmy(VD))+' · '+(MINE?SELLER:'Hamma sotuvchilar'));
   const goD=d=>{if(!d||d>today())return;VD=d;ORD=[];LIST_ERR='';render();loadToday()};
   $$('[data-vr]').forEach(b=>b.onclick=()=>{VR=+b.dataset.vr;lsSet('hz_range',VR);ORD=[];render();loadToday()});
   bindCal();loadMonthCounts(CM);
