@@ -500,7 +500,7 @@ async function save(){
   if(F.edit){o.seller=F.edit.seller||SELLER;o.date=F.edit.date||o.date;
     try{const r=await api('edit',{order:o});setNet(true);const old=ORD.find(x=>x.id===o.id);if(old)reserve(old,-1);reserve(o,1);
       const i=ORD.findIndex(x=>x.id===o.id);if(i>=0)ORD[i]=Object.assign({},r.order,{_d:ORD[i]._d||r.order.date});
-      toast(`Buyurtma ${r.order.no} o'zgartirildi · ${fmt(r.order.total)}`);F=blank();saveDraft();render();window.scrollTo(0,0);pdfModal(r.order,true)}
+      toast(`Buyurtma ${r.order.no} o'zgartirildi · ${fmt(r.order.total)}`);if(o.date&&o.date<today()){api('report',{date:o.date}).then(()=>toast(dmy(o.date)+' kuni hisoboti Telegramga qayta yuborilmoqda')).catch(()=>toast('Telegramga qayta yuborib bo\'lmadi — «Chop etish» ni bosing',true))}F=blank();saveDraft();render();window.scrollTo(0,0);pdfModal(r.order,true)}
     catch(e){toast(e.net?"Internet yo'q — o'zgarish saqlanmadi, internet qaytgach yana «O'zgarishlarni saqlash» ni bosing":e.message,true);if(e.net)setNet(false);if(e.auth)setTimeout(()=>setupScreen(e.message),1500)}
     finally{saving=false;const b=$('#zSave');if(b)b.disabled=!F.lines.length}
     return}
