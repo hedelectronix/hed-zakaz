@@ -45,6 +45,12 @@ th:first-child,td:first-child,.l{text-align:left}
 td.w{white-space:normal;min-width:180px}
 tfoot td{font-weight:800}
 tfoot small{display:block;font-weight:400;font-size:11px;color:var(--ink2)}
+select{font:inherit;color:inherit;width:100%;border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:11px 12px;font-size:16px}
+.fg{display:grid;grid-template-columns:2fr 1fr 1fr;gap:0 10px}
+.fa{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap}
+.ic{border:0;background:none;padding:6px 8px;border-radius:8px}
+.ic:hover{background:var(--soft)}
+.plus{color:var(--ok);font-weight:700}.minus{color:var(--bad);font-weight:700}
 tr.go{cursor:pointer}
 tr.go:hover td{background:var(--soft)}
 .sub td{background:var(--soft);text-align:left;white-space:normal;font-size:13px}
@@ -62,7 +68,7 @@ tr.go:hover td{background:var(--soft)}
 .lnk{border:0;background:none;padding:6px 0;text-decoration:underline;color:var(--ink2)}
 .ov{position:fixed;inset:0;z-index:20;background:rgba(58,63,71,.45);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
 .ov .card{width:100%;max-width:400px;margin:auto}
-@media(max-width:640px){.boxes{grid-template-columns:repeat(2,minmax(0,1fr))}.box b{font-size:17px}main{padding:12px 10px 50px}header{padding:8px 10px}.top h1{flex-basis:100%;font-size:16px}.top .btn{flex:1 1 auto;padding:8px}}
+@media(max-width:640px){.fg{grid-template-columns:1fr 1fr}.fg>:first-child{grid-column:1/-1}.boxes{grid-template-columns:repeat(2,minmax(0,1fr))}.box b{font-size:17px}main{padding:12px 10px 50px}header{padding:8px 10px}.top h1{flex-basis:100%;font-size:16px}.top .btn{flex:1 1 auto;padding:8px}}
 </style>
 </head>
 <body>
@@ -83,7 +89,9 @@ const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tashkent',year:'
 const shift=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
 const dmy=d=>String(d).split('-').reverse().join('.');
 const OY=['Yanvar','Fevral','Mart','Aprel','May','Iyun','Iyul','Avgust','Sentabr','Oktabr','Noyabr','Dekabr'];
-let PIN=sg(sessionStorage,'hza_pin')||sg(localStorage,'hza_pin'),ROLE='',INFO={},ORD=[],FROM=today(),TO=today(),TAB='kassa',AT='',ERR='',BUSY=false,CAL=false,CM=today().slice(0,7),PICK='',OPEN='',BY='sum',Q='',SEQ=0;
+let PIN=sg(sessionStorage,'hza_pin')||sg(localStorage,'hza_pin'),ROLE='',INFO={},ORD=[],FROM=today(),TO=today(),TAB='kassa',AT='',ERR='',BUSY=false,CAL=false,CM=today().slice(0,7),PICK='',OPEN='',BY='sum',Q='',SEQ=0,WHO='';
+const YANGI=()=>({id:'',tur:'',date:'',nom:'',summa:'',pul:'usd',kassa:true,izoh:''});
+let FX=YANGI(),FQ=YANGI(),SAVING=false;
 
 function mode(m){document.documentElement.dataset.hbmode=m;try{localStorage.setItem('hb_mode',JSON.stringify(m))}catch(e){}}
 mode(sg(localStorage,'hb_mode').includes('night')?'night':'day');
@@ -119,6 +127,7 @@ function vKassa(){
   let h=`<div class="card"><h2>Kassa — olingan pullar</h2><div class="boxes">${KK.map(([k,n,f])=>box(n,f(j[k]))).join('')}</div>
    ${j.back?`<p class="muted" style="margin:8px 0 0">Naqd so'mdan qaytim ayirilgan: ${som(-j.back)}</p>`:''}
    ${B.length?`<p class="err" style="margin:8px 0 0">⚠️ Tekshiring: ${B.map(o=>(one?'':dmy(o.date).slice(0,5)+' ')+esc(no(o))).join(', ')} — olingan pul kam yoki xato yozilgan</p>`:''}</div>`;
+  if(ROLE==='admin')h+=kassaNet(j);
   if(ROLE==='admin')h+=`<div class="card"><h2>Savdo</h2><div class="boxes">${box('Jami savdo',usd(j.all))}${box('Naqd savdo',usd(j.cash))}${box('Qarzga',usd(j.debt))}${box('Buyurtmalar',j.n+' ta')}</div>
    ${ORD.length>L.length?`<p class="muted" style="margin:8px 0 0">Bekor qilingan: ${ORD.length-L.length} ta (hisobga kirmaydi)</p>`:''}</div>`;
   if(one)h+=`<div class="card"><h2>Naqd sotuvlar</h2>${C.length?table(['Buyurtma','Sotuv narxi',...KK.map(k=>k[1])],
@@ -143,6 +152,76 @@ function gRows(){const w=Q.toLowerCase().split(/\s+/).filter(Boolean),G=goods().
 const vGoods=()=>`<div class="card"><h2>Eng ko'p sotilgan tovarlar</h2><div class="seg"><button data-by="sum" class="${BY==='sum'?'on':''}">Summa bo'yicha</button><button data-by="qty" class="${BY==='qty'?'on':''}">Soni bo'yicha</button></div>
   <input class="find" id="q" type="search" placeholder="Tovar qidirish…" value="${esc(Q)}" autocomplete="off" style="margin-bottom:8px"><div id="g">${gRows()}</div></div>`;
 
+/* ---------- xarajat va qarz oldi-berdi (faqat admin) ----------
+   INFO.yoz: {id,tur:'x'|'b'|'o',date,time,nom,pul,summa,kassa,izoh}. x — xarajat, b — berdim, o — oldim.
+   Qarz yozuvlari hamma davr uchun keladi (qoldiq to'g'ri chiqishi uchun), xarajat — tanlangan davr uchun. */
+const fmtP=(p,v)=>(p==='usd'||p==='visa'?usd:som)(v),pulN=p=>(KK.find(k=>k[0]===p)||[])[1]||p;
+const yoz=()=>INFO.yoz||[],inR=y=>y.date>=FROM&&y.date<=TO,xar=()=>yoz().filter(y=>y.tur==='x'&&inR(y)),qrz=()=>yoz().filter(y=>y.tur!=='x');
+const jamP=L=>{const r={usd:0,uzs:0,humo:0,visa:0};for(const y of L)r[y.pul]+=y.summa;return r};
+const nk=s=>String(s).toLowerCase().replace(/[ʻʼ‘’`]/g,"'").replace(/\s+/g,' ').trim();
+const yangidan=(a,b)=>(b.date+b.time).localeCompare(a.date+a.time);
+const sumOf=(v,p)=>{const t=String(v).replace(/[\s$]|so'm/g,'');
+  if(p==='uzs'||p==='humo')return /^\d{1,3}([.,]\d{3})+$/.test(t)?+t.replace(/[.,]/g,''):/^\d+$/.test(t)?+t:0;
+  const d=t.replace(',','.');return /^\d+(\.\d{1,2})?$/.test(d)?+d:0};
+const yDay=f=>f.date||(FROM===TO?TO:today());
+function qoldiqlar(){return [...groupBy(qrz(),y=>nk(y.nom))].map(([k,l])=>{const r={k,l,nom:l.slice().sort(yangidan)[0].nom,usd:0,uzs:0};
+  for(const y of l)r[y.pul==='usd'||y.pul==='visa'?'usd':'uzs']+=(y.tur==='b'?1:-1)*y.summa;r.usd=Math.round(r.usd*100)/100;return r})}
+const eski=()=>`<div class="card"><p class="err" style="margin:0">Server hali yangilanmagan, shuning uchun bu bo'lim ishlamayapti.</p></div>`;
+function form(f,q){
+  const N=[...new Map(yoz().filter(y=>(y.tur!=='x')===q).map(y=>[nk(y.nom),y.nom])).values()].sort(),v=sumOf(f.summa,f.pul);
+  return `<form class="card" id="yf"><h2>${f.id&&f.edit?"Yozuvni o'zgartirish":q?'Yangi oldi-berdi':'Yangi xarajat'} <span class="muted" style="font-weight:400">· ${dmy(yDay(f))}</span></h2>
+   ${q?`<div class="seg"><button type="button" data-tur="b" class="${f.tur==='b'?'on':''}">Berdim</button><button type="button" data-tur="o" class="${f.tur==='o'?'on':''}">Oldim</button></div>`:''}
+   <div class="fg"><label class="field"><span>${q?'Kim bilan':'Nimaga'}</span><input id="yn" list="yl" maxlength="80" autocomplete="off" value="${esc(f.nom)}" placeholder="${q?'Ism':'Masalan: tushlik'}"></label>
+   <label class="field"><span>Summa</span><input id="ys" inputmode="decimal" maxlength="20" autocomplete="off" value="${esc(f.summa)}" placeholder="0"></label>
+   <label class="field"><span>Pul turi</span><select id="yp">${KK.map(k=>`<option value="${k[0]}" ${f.pul===k[0]?'selected':''}>${k[1]}</option>`).join('')}</select></label></div>
+   <label class="field"><span>Izoh (shart emas)</span><input id="yi" maxlength="200" autocomplete="off" value="${esc(f.izoh)}"></label><datalist id="yl">${N.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+   <div class="fa"><label style="display:flex;gap:8px;align-items:center;flex:1 1 200px"><input type="checkbox" id="yk" ${f.kassa?'checked':''}> Do'kon kassasidan${q?' (yoki kassaga)':''}</label><b id="yv">${v?fmtP(f.pul,v):''}</b>
+   ${f.edit?'<button type="button" class="btn" id="yx">Bekor qilish</button>':''}<button class="btn pri" id="yb" ${SAVING?'disabled':''}>${SAVING?'Saqlanmoqda…':'Saqlash'}</button></div><p class="err" id="ym" role="alert" style="margin:8px 0 0"></p></form>`}
+const amal=y=>`<td><button class="ic" data-ed="${esc(y.id)}" aria-label="O'zgartirish: ${esc(y.nom)}" title="O'zgartirish">✎</button><button class="ic" data-del="${esc(y.id)}" aria-label="O'chirish: ${esc(y.nom)}" title="O'chirish">✕</button></td>`;
+const izoh=y=>[y.izoh&&esc(y.izoh),y.kassa?'':'kassadan emas'].filter(Boolean).join(' · ');
+function vXar(){
+  if(!INFO.yoz)return eski();
+  const L=xar().sort(yangidan),j=jamP(L),G=[...groupBy(L,y=>nk(y.nom))].map(([,l])=>({nom:l[0].nom,n:l.length,...jamP(l)})).sort((a,b)=>b.n-a.n);
+  return form(FX,false)+`<div class="card"><h2>Jami xarajat</h2><div class="boxes">${KK.map(([k,n,f])=>box(n,f(j[k]))).join('')}</div></div>
+   ${G.length>1&&G.length<L.length?`<div class="card"><h2>Nimaga ketgan</h2>${table(['Nimaga','Necha marta',...KK.map(k=>k[1])],G.map(g=>`<tr><td class="w">${esc(g.nom)}</td><td>${g.n}</td>${kCells(g)}</tr>`).join(''))}</div>`:''}
+   <div class="card"><h2>Xarajatlar ro'yxati</h2>${L.length?table(['Sana','Nimaga','Summa','Pul turi','Izoh',''],L.map(y=>`<tr><td>${dmy(y.date)} ${esc(y.time)}</td><td class="l w"><b>${esc(y.nom)}</b></td><td>${fmtP(y.pul,y.summa)}</td><td>${pulN(y.pul)}</td><td class="l w">${izoh(y)}</td>${amal(y)}</tr>`).join(''),'',2):'<p class="muted">Bu davrda xarajat yozilmagan.</p>'}</div>`}
+function vQarz(){
+  if(!INFO.yoz)return eski();
+  const S=qoldiqlar(),z=x=>Math.abs(x.usd)<0.005&&!x.uzs,A=S.filter(x=>!z(x)),B=S.filter(z),t=(k,m)=>A.reduce((a,x)=>a+Math.max(0,m*x[k]),0);
+  const q=(v,f)=>v?`<span class="${v>0?'plus':'minus'}">${f(Math.abs(v))}</span><br><small class="muted">${v>0?'u menga beradi':'men beraman'}</small>`:'';
+  const row=x=>`<tr class="go" data-who="${esc(x.k)}" tabindex="0" aria-expanded="${WHO===x.k}"><td><b>${WHO===x.k?'▾':'▸'} ${esc(x.nom)}</b></td><td>${z(x)?'<span class="muted">hisob yopiq</span>':q(x.usd,usd)}</td><td>${q(x.uzs,som)}</td></tr>`+
+    (WHO===x.k?`<tr class="sub"><td colspan="3">${table(['Sana','Amal','Summa','Pul turi','Izoh',''],x.l.slice().sort(yangidan).map(y=>`<tr><td>${dmy(y.date)} ${esc(y.time)}</td><td class="l">${y.tur==='b'?'Berdim':'Oldim'}</td><td>${fmtP(y.pul,y.summa)}</td><td>${pulN(y.pul)}</td><td class="l w">${izoh(y)}</td>${amal(y)}</tr>`).join(''),'',2)}</td></tr>`:'');
+  return form(FQ,true)+`<div class="card"><h2>Umumiy qoldiq</h2><div class="boxes">${box('Menga berishadi, $',usd(t('usd',1)))}${box("Menga berishadi, so'm",som(t('uzs',1)))}${box('Men beraman, $',usd(t('usd',-1)))}${box("Men beraman, so'm",som(t('uzs',-1)))}</div></div>
+   <div class="card"><h2>Kim bilan qancha</h2><p class="muted" style="margin:-6px 0 8px">Hamma kunlar hisobga olingan. Ismni bossangiz, yozuvlari ochiladi. Qarz qaytsa, teskarisini yozing: u qaytarsa — "Oldim", siz qaytarsangiz — "Berdim".</p>
+   ${S.length?table(['Kim',"Dollar qoldig'i","So'm qoldig'i"],[...A,...B].map(row).join('')):'<p class="muted">Hali oldi-berdi yozilmagan.</p>'}</div>`}
+/* kassada qolishi kerak: olingan pul − xarajat − berdim + oldim (faqat «kassadan» belgilanganlar) */
+function kassaNet(j){
+  const X=xar().filter(y=>y.kassa),Q=qrz().filter(y=>y.kassa&&inR(y));if(!X.length&&!Q.length)return '';
+  const x=jamP(X),b=jamP(Q.filter(y=>y.tur==='b')),o=jamP(Q.filter(y=>y.tur==='o')),r=(n,f)=>`<tr><td>${n}</td>${KK.map(([k,,u])=>{const v=f(k);return `<td>${Math.abs(v)>0.004?u(v):''}</td>`}).join('')}</tr>`;
+  return `<div class="card"><h2>Xarajat va oldi-berdidan keyin</h2>${table(['',...KK.map(k=>k[1])],r('Olingan pullar',k=>j[k])+r('Xarajat',k=>-x[k])+r('Qarzga berdim',k=>-b[k])+r('Qarzga oldim',k=>o[k]),
+    `<td>QOLISHI KERAK</td>${KK.map(([k,n,u])=>`<td><small>${n}</small>${u(j[k]-x[k]-b[k]+o[k])}</td>`).join('')}`)}</div>`}
+function yozBind(){
+  const f=TAB==='xarajat'?FX:FQ,F=$('#yf');if(!F)return;
+  const upd=()=>{f.nom=$('#yn').value;f.summa=$('#ys').value;f.pul=$('#yp').value;f.kassa=$('#yk').checked;f.izoh=$('#yi').value;const v=sumOf(f.summa,f.pul);$('#yv').textContent=v?fmtP(f.pul,v):''};
+  F.oninput=upd;F.onchange=upd;
+  $$('[data-tur]').forEach(b=>b.onclick=()=>{upd();f.tur=b.dataset.tur;$$('[data-tur]').forEach(x=>x.classList.toggle('on',x===b))});
+  const toza=()=>{TAB==='xarajat'?FX=YANGI():FQ=YANGI()};
+  if($('#yx'))$('#yx').onclick=()=>{toza();render()};
+  F.onsubmit=async e=>{e.preventDefault();if(SAVING)return;upd();const er=t=>{const m=$('#ym');if(m)m.textContent=t},q=TAB==='qarz',tab=TAB,v=sumOf(f.summa,f.pul);
+    if(q&&!f.tur)return er('«Berdim» yoki «Oldim» ni tanlang');if(!f.nom.trim())return er(q?'Ismni yozing':'Nimaga ketganini yozing');if(!(v>0))return er("Summani to'g'ri yozing");
+    f.id=f.id||'y'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);f.date=yDay(f);   // id saqlanadi: qayta bosilsa ikki marta yozilmaydi
+    SAVING=true;$('#yb').disabled=true;$('#yb').textContent='Saqlanmoqda…';let xato='';
+    try{const r=await api('adm_yoz',{yozuv:{id:f.id,tur:q?f.tur:'x',date:f.date,nom:f.nom.trim(),pul:f.pul,summa:v,kassa:f.kassa,izoh:f.izoh.trim()}});
+      INFO.yoz=yoz().filter(y=>y.id!==r.yozuv.id).concat(r.yozuv);if(tab==='xarajat')FX={...YANGI(),pul:f.pul};else{FQ={...YANGI(),pul:f.pul};WHO=nk(r.yozuv.nom)}}
+    catch(x){xato=x.message}
+    SAVING=false;if(!ROLE)return;render();if(TAB!==tab)return xato?alertBar(xato):0;xato?er(xato):(alertBar('Saqlandi'),$('#yn').focus())};
+  $$('[data-ed]').forEach(b=>b.onclick=()=>{const y=yoz().find(x=>x.id===b.dataset.ed);if(!y)return;const n={...y,summa:String(y.summa),edit:true};y.tur==='x'?FX=n:FQ=n;render();$('#yf').scrollIntoView({block:'center'});$('#ys').focus()});
+  $$('[data-del]').forEach(b=>b.onclick=()=>yozDel(yoz().find(x=>x.id===b.dataset.del)))}
+function yozDel(y){if(!y)return;
+  const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="card" role="dialog" aria-label="O'chirish"><h2>Rostdan o'chirasizmi?</h2><p>${dmy(y.date)} · <b>${esc(y.nom)}</b> · ${fmtP(y.pul,y.summa)}</p><p class="err" id="dm" role="alert"></p><div class="fa"><button class="btn" id="dn">Bekor qilish</button><button class="btn" id="dy" style="color:var(--bad)">O'chirish</button></div></div>`;
+  document.body.appendChild(o);const $o=s=>o.querySelector(s);$o('#dn').onclick=()=>o.remove();o.onkeydown=e=>{if(e.key==='Escape')o.remove()};$o('#dn').focus();
+  $o('#dy').onclick=async()=>{$o('#dy').disabled=true;try{await api('adm_ochir',{id:y.id});INFO.yoz=yoz().filter(x=>x.id!==y.id);if(FX.id===y.id)FX=YANGI();if(FQ.id===y.id)FQ=YANGI();o.remove();render();alertBar("O'chirildi")}catch(e){$o('#dm').textContent=e.message;$o('#dy').disabled=false}}}
+
 /* ---------- davr ---------- */
 function presets(){const t=today(),m=t.slice(0,8)+'01',pe=shift(m,-1);
   return ROLE==='admin'?[['Bugun',t,t],['Kecha',shift(t,-1),shift(t,-1)],['7 kun',shift(t,-6),t],['30 kun',shift(t,-29),t],['Shu oy',m,t],["O'tgan oy",pe.slice(0,8)+'01',pe]]:[['Bugun',t,t],['Kecha',shift(t,-1),shift(t,-1)]]}
@@ -154,14 +233,14 @@ const setR=(a,b)=>{FROM=a;TO=b;CAL=false;PICK='';OPEN='';load()};
 
 function render(){
   if(!ROLE)return login();
-  const P=presets(),tabs=[['kassa','Kassa va savdo'],['sellers','Sotuvchilar'],['goods','Tovarlar']];
+  const P=presets(),tabs=[['kassa','Kassa va savdo'],['xarajat','Xarajatlar'],['qarz','Qarz oldi-berdi'],['sellers','Sotuvchilar'],['goods','Tovarlar']];
   $('#root').innerHTML=`<header><div class="wrap top"><h1>Hed buyurtma — ${ROLE==='admin'?'admin panel':'kassa'}<small>${esc(INFO.company||'')}${AT?' · yangilandi '+AT:''}</small></h1>
     <button class="btn" id="rf" ${BUSY?'disabled':''}>${BUSY?'Yuklanmoqda…':'↻ Yangilash'}</button>${ROLE==='admin'?'<button class="btn" id="ps">PIN</button>':''}<button class="btn" id="md" aria-label="Kunduzgi yoki tungi rejim">☾</button><button class="btn" id="ex">Chiqish</button></div></header>
    <main class="wrap"><div class="seg">${P.map((p,i)=>`<button data-p="${i}" class="${p[1]===FROM&&p[2]===TO?'on':''}">${p[0]}</button>`).join('')}<button id="cb" class="${CAL?'on':''}">Kalendar</button></div>
    ${CAL?calH():''}<p style="margin:0 0 10px"><b>${FROM===TO?dmy(FROM):dmy(FROM)+' — '+dmy(TO)}</b></p>
    ${ROLE==='admin'?`<div class="seg">${tabs.map(([k,n])=>`<button data-t="${k}" class="${TAB===k?'on':''}">${n}</button>`).join('')}</div>`:''}
-   ${ERR?`<div class="card err">${esc(ERR)}</div>`:''}<div id="v" style="${BUSY?'opacity:.45':''}">${BUSY&&!AT?'<p class="muted">Yuklanmoqda…</p>':TAB==='sellers'?vSellers():TAB==='goods'?vGoods():vKassa()}</div></main>`;
-  $('#rf').onclick=()=>load();$('#ex').onclick=()=>{PIN='';ROLE='';ORD=[];AT='';ss(sessionStorage,'hza_pin','');ss(localStorage,'hza_pin','');login()};
+   ${ERR?`<div class="card err">${esc(ERR)}</div>`:''}<div id="v" style="${BUSY?'opacity:.45':''}">${BUSY&&!AT?'<p class="muted">Yuklanmoqda…</p>':TAB==='xarajat'?vXar():TAB==='qarz'?vQarz():TAB==='sellers'?vSellers():TAB==='goods'?vGoods():vKassa()}</div></main>`;
+  $('#rf').onclick=()=>load();$('#ex').onclick=()=>{PIN='';ROLE='';ORD=[];AT='';ss(sessionStorage,'hza_pin','');ss(localStorage,'hza_pin','');FX=YANGI();FQ=YANGI();login()};
   $('#md').onclick=()=>mode(document.documentElement.dataset.hbmode==='night'?'day':'night');if($('#ps'))$('#ps').onclick=pins;
   $$('[data-p]').forEach(b=>b.onclick=()=>setR(P[b.dataset.p][1],P[b.dataset.p][2]));
   $('#cb').onclick=()=>{CAL=!CAL;PICK='';CM=TO.slice(0,7);render()};
@@ -172,6 +251,7 @@ function render(){
   $$('[data-day]').forEach(e=>key(e,()=>setR(e.dataset.day,e.dataset.day)));
   $$('[data-sel]').forEach(e=>key(e,()=>{OPEN=OPEN===e.dataset.sel?'':e.dataset.sel;render()}));
   $$('[data-by]').forEach(b=>b.onclick=()=>{BY=b.dataset.by;render()});
+  $$('[data-who]').forEach(e=>key(e,()=>{WHO=WHO===e.dataset.who?'':e.dataset.who;render()}));yozBind();
   const q=$('#q');if(q)q.oninput=()=>{Q=q.value;$('#g').innerHTML=gRows()}}
 
 async function load(){const s=++SEQ;BUSY=true;ERR='';if(ROLE)render();
