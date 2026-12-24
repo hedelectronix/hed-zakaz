@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#E6E8EB">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hed admin">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Hed buyurtma — admin</title>
+<style>
+:root{--bg:#F2F3F5;--panel:#fff;--soft:#F7F8FA;--line:#D7DAE0;--ink:#3A3F47;--ink2:#6B7178;--acc:#6B7178;--accInk:#fff;--hdr:#E6E8EB;--ok:#2E7D4F;--bad:#B42318;color-scheme:light}
+:root[data-hbmode=night]{--bg:#50555D;--panel:#5B6068;--soft:#646971;--line:#767C84;--ink:#F7F8FA;--ink2:#DADDE1;--acc:#E9EBEE;--accInk:#3A3F47;--hdr:#474C53;--ok:#8EDDB0;--bad:#FF9E95;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:var(--hdr);border-bottom:1px solid var(--line);padding:10px 16px}
+.wrap{max-width:1080px;margin:0 auto}
+.top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.top h1{font-size:18px;margin:0;flex:1 1 160px;line-height:1.2}
+.top small{display:block;font-size:12px;font-weight:400;color:var(--ink2)}
+main{padding:14px 16px 60px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:9px 13px;font-weight:600;white-space:nowrap}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.btn:disabled{opacity:.5}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:16px;margin:0 0 10px}
+.muted{color:var(--ink2);font-size:13px}
+.seg{display:flex;gap:3px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:12px;overflow-x:auto}
+.seg button{flex:1 0 auto;border:0;background:transparent;border-radius:9px;padding:9px 12px;font-weight:700;color:var(--ink2);white-space:nowrap}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.14)}
+.boxes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.box{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.box small{display:block;color:var(--ink2);font-size:12px}
+.box b{display:block;font-size:19px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:12px;color:var(--ink2)}
+th:first-child,td:first-child,.l{text-align:left}
+td.w{white-space:normal;min-width:180px}
+tfoot td{font-weight:800}
+tfoot small{display:block;font-weight:400;font-size:11px;color:var(--ink2)}
+tr.go{cursor:pointer}
+tr.go:hover td{background:var(--soft)}
+.sub td{background:var(--soft);text-align:left;white-space:normal;font-size:13px}
+.err{color:var(--bad);font-weight:600}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:420px}
+.cal button{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:9px 0}
+.cal button.on{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+.cal button:disabled{opacity:.35;cursor:default}
+.cal span{text-align:center;font-size:12px;color:var(--ink2)}
+.calh{display:flex;align-items:center;justify-content:space-between;max-width:420px;margin-bottom:8px}
+.auth{max-width:380px;margin:9vh auto 0;padding:0 16px}
+.field{display:block;margin-bottom:10px}
+.field span{display:block;font-size:13px;color:var(--ink2);margin-bottom:4px}
+.field input,.find{width:100%;border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:11px 12px;font-size:16px}
+.lnk{border:0;background:none;padding:6px 0;text-decoration:underline;color:var(--ink2)}
+.ov{position:fixed;inset:0;z-index:20;background:rgba(58,63,71,.45);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.ov .card{width:100%;max-width:400px;margin:auto}
+@media(max-width:640px){.boxes{grid-template-columns:repeat(2,minmax(0,1fr))}.box b{font-size:17px}main{padding:12px 10px 50px}header{padding:8px 10px}.top h1{flex-basis:100%;font-size:16px}.top .btn{flex:1 1 auto;padding:8px}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+'use strict';
+/* Hed buyurtma — admin panel. Hisobot faqat server to'g'ri PIN ni tasdiqlagandan keyin keladi:
+   admin — hammasi; kassa — bitta kunning naqd puli (cheklov serverda). */
+const API='https://script.google.com/macros/s/AKfycbyI39wOuo4c7-R1pI9wwjfKhiO5JgNyTnHJT0xD0vbMTknStowVSdskmpoc0vBz_vwd/exec';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
+const sg=(st,k)=>{try{return st.getItem(k)||''}catch(e){return ''}},ss=(st,k,v)=>{try{v?st.setItem(k,v):st.removeItem(k)}catch(e){}};
+const grp=n=>String(n).replace(/\B(?=(\d{3})+$)/g,' ');
+const usd=n=>{const a=Math.round(Math.abs(n)*100)/100,i=Math.floor(a),f=Math.round((a-i)*100);return (n<-0.004?'-':'')+'$'+grp(i)+(f?'.'+String(f).padStart(2,'0'):'')};
+const som=n=>(n<0?'-':'')+grp(Math.round(Math.abs(n)))+" so'm";
+const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tashkent',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const shift=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+const dmy=d=>String(d).split('-').reverse().join('.');
+const OY=['Yanvar','Fevral','Mart','Aprel','May','Iyun','Iyul','Avgust','Sentabr','Oktabr','Noyabr','Dekabr'];
+let PIN=sg(sessionStorage,'hza_pin')||sg(localStorage,'hza_pin'),ROLE='',INFO={},ORD=[],FROM=today(),TO=today(),TAB='kassa',AT='',ERR='',BUSY=false,CAL=false,CM=today().slice(0,7),PICK='',OPEN='',BY='sum',Q='',SEQ=0;
+
+function mode(m){document.documentElement.dataset.hbmode=m;try{localStorage.setItem('hb_mode',JSON.stringify(m))}catch(e){}}
+mode(sg(localStorage,'hb_mode').includes('night')?'night':'day');
+
+async function api(a,x){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),60000);let r,j;
+  try{r=await fetch(API,{method:'POST',body:JSON.stringify({a,pin:PIN,...x}),signal:c.signal,cache:'no-store'});j=await r.json()}
+  catch(e){throw new Error("Serverga ulanib bo'lmadi — internetni tekshirib, qayta urinib ko'ring")}
+  finally{clearTimeout(t)}
+  if(!j.ok){const e=new Error(j.error||'Xato');e.auth=!!j.auth;throw e}
+  return j}
+
+/* ---------- hisob ---------- */
+const KK=[['usd','Naqd $',usd],['uzs',"Naqd so'm",som],['humo',"Karta so'm (Humo)",som],['visa','Karta $ (Visa)',usd]];
+const backOf=o=>{const m=/(?:^| · )\+[^·]* -(\d+) so'm$/.exec(o.note||'');return m&&o.pay!=='debt'?num(m[1]):0};
+const pul=o=>{const p=o.pay==='debt'?{}:o.paid||{};return {usd:num(p.usd),uzs:num(p.uzs)-backOf(o),humo:num(p.humo),visa:num(p.visa)}};
+const bad=o=>{if(INFO.currency!=='USD'||o.pay==='debt')return false;const t=num(o.total),k=pul(o),s=k.uzs+k.humo,rest=t-k.usd-k.visa;
+  if(rest>Math.max(3,t*0.02)){const r=s/rest;return r<9000||(r>25000&&s>500000)}
+  return s<0?s<rest*16000-60000:-rest>t&&-rest>100};
+function jam(L){const r={n:0,all:0,cash:0,debt:0,usd:0,uzs:0,humo:0,visa:0,back:0};
+  for(const o of L){r.n++;r.all+=num(o.total);o.pay==='debt'?r.debt+=num(o.total):r.cash+=num(o.total);const k=pul(o);for(const x in k)r[x]+=k[x];r.back+=backOf(o)}return r}
+const groupBy=(L,f)=>{const m=new Map();for(const o of L){const k=f(o);m.has(k)?m.get(k).push(o):m.set(k,[o])}return m};
+const act=()=>ORD.filter(o=>o.status!=='cancelled');
+const no=o=>'№ '+String(o.no||'').replace(/^Z-\d+-/,'');
+const box=(n,v)=>`<div class="box"><small>${n}</small><b>${v}</b></div>`;
+const table=(h,rows,foot,left=1)=>`<div class="scroll"><table><thead><tr>${h.map((x,i)=>`<th${i<left?' class="l"':''}>${x}</th>`).join('')}</tr></thead><tbody>${rows}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
+const kCells=j=>KK.map(([k,,f])=>`<td>${Math.abs(j[k])>0.004?f(j[k]):''}</td>`).join('');
+const kFoot=j=>KK.map(([k,n,f])=>`<td><small>${n}</small>${f(j[k])}</td>`).join('');
+
+/* ---------- bo'limlar ---------- */
+function vKassa(){
+  const L=act(),j=jam(L),C=L.filter(o=>o.pay!=='debt'),B=C.filter(bad),one=FROM===TO;
+  let h=`<div class="card"><h2>Kassa — olingan pullar</h2><div class="boxes">${KK.map(([k,n,f])=>box(n,f(j[k]))).join('')}</div>
+   ${j.back?`<p class="muted" style="margin:8px 0 0">Naqd so'mdan qaytim ayirilgan: ${som(-j.back)}</p>`:''}
+   ${B.length?`<p class="err" style="margin:8px 0 0">⚠️ Tekshiring: ${B.map(o=>(one?'':dmy(o.date).slice(0,5)+' ')+esc(no(o))).join(', ')} — olingan pul kam yoki xato yozilgan</p>`:''}</div>`;
+  if(ROLE==='admin')h+=`<div class="card"><h2>Savdo</h2><div class="boxes">${box('Jami savdo',usd(j.all))}${box('Naqd savdo',usd(j.cash))}${box('Qarzga',usd(j.debt))}${box('Buyurtmalar',j.n+' ta')}</div>
+   ${ORD.length>L.length?`<p class="muted" style="margin:8px 0 0">Bekor qilingan: ${ORD.length-L.length} ta (hisobga kirmaydi)</p>`:''}</div>`;
+  if(one)h+=`<div class="card"><h2>Naqd sotuvlar</h2>${C.length?table(['Buyurtma','Sotuv narxi',...KK.map(k=>k[1])],
+      C.slice().sort((a,b)=>String(a.time).localeCompare(b.time)).map(o=>`<tr><td>${bad(o)?'⚠️ ':''}<b>${esc(no(o))}</b> · ${esc(o.time)} · ${esc(o.seller)}</td><td>${usd(num(o.total))}</td>${kCells(pul(o))}</tr>`).join(''),
+      `<td>JAMI</td><td><small>Sotuv narxi</small>${usd(j.cash)}</td>${kFoot(j)}`):'<p class="muted">Bu kuni naqd sotuv yo\'q.</p>'}</div>`;
+  else{const D=[...groupBy(L,o=>o.date)].sort((a,b)=>b[0].localeCompare(a[0]));
+    h+=`<div class="card"><h2>Kunlar bo'yicha</h2><p class="muted" style="margin:-6px 0 8px">Kunni bossangiz, shu kunning kassasi ochiladi.</p>${D.length?table(['Kun','Soni','Jami savdo','Naqd savdo','Qarzga',...KK.map(k=>k[1])],
+      D.map(([d,l])=>{const x=jam(l);return `<tr class="go" data-day="${d}" tabindex="0"><td><b>${dmy(d)}</b></td><td>${x.n}</td><td>${usd(x.all)}</td><td>${usd(x.cash)}</td><td>${usd(x.debt)}</td>${kCells(x)}</tr>`}).join(''),
+      `<td>JAMI</td><td><small>Soni</small>${j.n}</td><td><small>Jami savdo</small>${usd(j.all)}</td><td><small>Naqd savdo</small>${usd(j.cash)}</td><td><small>Qarzga</small>${usd(j.debt)}</td>${kFoot(j)}`):'<p class="muted">Bu davrda buyurtma yo\'q.</p>'}</div>`}
+  return h}
+function vSellers(){
+  const L=act(),j=jam(L),S=[...groupBy(L,o=>o.seller||'—')].map(([n,l])=>({...jam(l),name:n,l,cnt:l.length})).sort((a,b)=>b.all-a.all);
+  return `<div class="card"><h2>Sotuvchilar natijasi</h2><p class="muted" style="margin:-6px 0 8px">Sotuvchini bossangiz, uning buyurtmalari ochiladi.</p>${S.length?table(['Sotuvchi','Buyurtma','Jami savdo','Ulushi',"O'rtacha buyurtma",'Naqd savdo','Qarzga'],
+    S.map(s=>`<tr class="go" data-sel="${esc(s.name)}" tabindex="0" aria-expanded="${OPEN===s.name}"><td><b>${OPEN===s.name?'▾':'▸'} ${esc(s.name)}</b></td><td>${s.cnt}</td><td>${usd(s.all)}</td><td>${j.all?Math.round(s.all/j.all*100):0}%</td><td>${usd(s.all/s.cnt)}</td><td>${usd(s.cash)}</td><td>${usd(s.debt)}</td></tr>`+
+      (OPEN===s.name?s.l.slice().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).slice(0,300).map(o=>`<tr class="sub"><td colspan="7"><b>${dmy(o.date)} ${esc(o.time)}</b> · ${esc(no(o))} · ${esc(o.client||'Naqd mijoz')} · <b>${usd(num(o.total))}</b> ${o.pay==='debt'?'qarzga':'naqd'}<br>${(o.lines||[]).map(l=>esc(l.name)+' × '+num(l.qty)).join(', ')}</td></tr>`).join(''):'')).join(''),
+    `<td>JAMI</td><td>${j.n}</td><td>${usd(j.all)}</td><td>100%</td><td>${usd(j.n?j.all/j.n:0)}</td><td>${usd(j.cash)}</td><td>${usd(j.debt)}</td>`):'<p class="muted">Bu davrda buyurtma yo\'q.</p>'}</div>`}
+function goods(){const m=new Map();for(const o of act())for(const l of o.lines||[]){const k=String(l.name||'').toLowerCase().replace(/\s+/g,' ').trim();
+    const x=m.get(k)||{name:l.name,qty:0,sum:0,n:0};x.qty+=num(l.qty);x.sum+=l.sum!=null?num(l.sum):num(l.qty)*num(l.price);x.n++;m.set(k,x)}
+  return [...m.values()].sort((a,b)=>b[BY]-a[BY])}
+function gRows(){const w=Q.toLowerCase().split(/\s+/).filter(Boolean),G=goods().filter(g=>w.every(x=>String(g.name).toLowerCase().includes(x)));
+  return G.length?table(['№','Tovar','Soni','Summa','Necha marta'],G.slice(0,100).map((g,i)=>`<tr><td>${i+1}</td><td class="l w">${esc(g.name)}</td><td>${Math.round(g.qty*100)/100}</td><td>${usd(g.sum)}</td><td>${g.n}</td></tr>`).join(''),'',2)+(G.length>100?`<p class="muted">Birinchi 100 tasi ko'rsatildi (jami ${G.length} xil).</p>`:''):'<p class="muted">Tovar topilmadi.</p>'}
+const vGoods=()=>`<div class="card"><h2>Eng ko'p sotilgan tovarlar</h2><div class="seg"><button data-by="sum" class="${BY==='sum'?'on':''}">Summa bo'yicha</button><button data-by="qty" class="${BY==='qty'?'on':''}">Soni bo'yicha</button></div>
+  <input class="find" id="q" type="search" placeholder="Tovar qidirish…" value="${esc(Q)}" autocomplete="off" style="margin-bottom:8px"><div id="g">${gRows()}</div></div>`;
+
+/* ---------- davr ---------- */
+function presets(){const t=today(),m=t.slice(0,8)+'01',pe=shift(m,-1);
+  return ROLE==='admin'?[['Bugun',t,t],['Kecha',shift(t,-1),shift(t,-1)],['7 kun',shift(t,-6),t],['30 kun',shift(t,-29),t],['Shu oy',m,t],["O'tgan oy",pe.slice(0,8)+'01',pe]]:[['Bugun',t,t],['Kecha',shift(t,-1),shift(t,-1)]]}
+function calH(){const [y,m]=CM.split('-').map(Number),n=new Date(Date.UTC(y,m,0)).getUTCDate(),f=(new Date(Date.UTC(y,m-1,1)).getUTCDay()+6)%7,t=today();
+  return `<div class="card"><div class="calh"><button class="btn" id="cp" aria-label="Oldingi oy">◀</button><b>${OY[m-1]} ${y}</b><button class="btn" id="cn" aria-label="Keyingi oy" ${CM>=t.slice(0,7)?'disabled':''}>▶</button></div>
+   <div class="cal">${['Du','Se','Ch','Pa','Ju','Sh','Ya'].map(x=>`<span>${x}</span>`).join('')}${'<span></span>'.repeat(f)}${Array.from({length:n},(_,i)=>{const d=CM+'-'+String(i+1).padStart(2,'0');return `<button data-d="${d}" class="${PICK?(d===PICK?'on':''):(d>=FROM&&d<=TO?'on':'')}" ${d>t?'disabled':''}>${i+1}</button>`}).join('')}</div>
+   <p class="muted" style="margin:8px 0 0">${ROLE!=='admin'?'Kunni tanlang.':PICK?`Boshlanishi ${dmy(PICK)}. Endi oxirgi kunni bosing (bir kun bo'lsa, o'shani yana bosing).`:'Birinchi kunni, keyin oxirgi kunni bosing.'}</p></div>`}
+const setR=(a,b)=>{FROM=a;TO=b;CAL=false;PICK='';OPEN='';load()};
+
+function render(){
+  if(!ROLE)return login();
+  const P=presets(),tabs=[['kassa','Kassa va savdo'],['sellers','Sotuvchilar'],['goods','Tovarlar']];
+  $('#root').innerHTML=`<header><div class="wrap top"><h1>Hed buyurtma — ${ROLE==='admin'?'admin panel':'kassa'}<small>${esc(INFO.company||'')}${AT?' · yangilandi '+AT:''}</small></h1>
+    <button class="btn" id="rf" ${BUSY?'disabled':''}>${BUSY?'Yuklanmoqda…':'↻ Yangilash'}</button>${ROLE==='admin'?'<button class="btn" id="ps">PIN</button>':''}<button class="btn" id="md" aria-label="Kunduzgi yoki tungi rejim">☾</button><button class="btn" id="ex">Chiqish</button></div></header>
+   <main class="wrap"><div class="seg">${P.map((p,i)=>`<button data-p="${i}" class="${p[1]===FROM&&p[2]===TO?'on':''}">${p[0]}</button>`).join('')}<button id="cb" class="${CAL?'on':''}">Kalendar</button></div>
+   ${CAL?calH():''}<p style="margin:0 0 10px"><b>${FROM===TO?dmy(FROM):dmy(FROM)+' — '+dmy(TO)}</b></p>
+   ${ROLE==='admin'?`<div class="seg">${tabs.map(([k,n])=>`<button data-t="${k}" class="${TAB===k?'on':''}">${n}</button>`).join('')}</div>`:''}
+   ${ERR?`<div class="card err">${esc(ERR)}</div>`:''}<div id="v" style="${BUSY?'opacity:.45':''}">${BUSY&&!AT?'<p class="muted">Yuklanmoqda…</p>':TAB==='sellers'?vSellers():TAB==='goods'?vGoods():vKassa()}</div></main>`;
+  $('#rf').onclick=()=>load();$('#ex').onclick=()=>{PIN='';ROLE='';ORD=[];AT='';ss(sessionStorage,'hza_pin','');ss(localStorage,'hza_pin','');login()};
+  $('#md').onclick=()=>mode(document.documentElement.dataset.hbmode==='night'?'day':'night');if($('#ps'))$('#ps').onclick=pins;
+  $$('[data-p]').forEach(b=>b.onclick=()=>setR(P[b.dataset.p][1],P[b.dataset.p][2]));
+  $('#cb').onclick=()=>{CAL=!CAL;PICK='';CM=TO.slice(0,7);render()};
+  $$('[data-t]').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;OPEN='';render()});
+  if(CAL){const mv=k=>{const [y,m]=CM.split('-').map(Number);CM=new Date(Date.UTC(y,m-1+k,1)).toISOString().slice(0,7);render()};$('#cp').onclick=()=>mv(-1);$('#cn').onclick=()=>mv(1);
+    $$('[data-d]').forEach(b=>b.onclick=()=>{const d=b.dataset.d;if(ROLE!=='admin')return setR(d,d);if(!PICK){PICK=d;return render()}d<PICK?setR(d,PICK):setR(PICK,d)})}
+  const key=(e,f)=>{e.onclick=f;e.onkeydown=x=>{if(x.key==='Enter'||x.key===' '){x.preventDefault();f()}}};
+  $$('[data-day]').forEach(e=>key(e,()=>setR(e.dataset.day,e.dataset.day)));
+  $$('[data-sel]').forEach(e=>key(e,()=>{OPEN=OPEN===e.dataset.sel?'':e.dataset.sel;render()}));
+  $$('[data-by]').forEach(b=>b.onclick=()=>{BY=b.dataset.by;render()});
+  const q=$('#q');if(q)q.oninput=()=>{Q=q.value;$('#g').innerHTML=gRows()}}
+
+async function load(){const s=++SEQ;BUSY=true;ERR='';if(ROLE)render();
+  try{const r=await api('adm_data',{from:FROM,to:TO});if(s!==SEQ)return;ROLE=r.role;INFO=r;ORD=r.orders||[];AT=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tashkent'});if(ROLE!=='admin')TAB='kassa'}
+  catch(e){if(s!==SEQ)return;if(e.auth){BUSY=false;PIN='';ROLE='';ORD=[];AT='';ss(sessionStorage,'hza_pin','');ss(localStorage,'hza_pin','');login(e.message);return}
+    ERR=e.message;ORD=[];if(!ROLE){BUSY=false;return login(e.message)}}
+  BUSY=false;render()}
+
+/* ---------- kirish va PIN ---------- */
+const pf=(id,t,ac)=>`<label class="field"><span>${t}</span><input type="password" id="${id}" autocomplete="${ac}" maxlength="40"></label>`;
+function login(msg){
+  $('#root').innerHTML=`<div class="auth"><form class="card" id="f"><h2>Hed buyurtma — admin panel</h2>${pf('p','PIN','current-password')}<label style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="k"> Shu qurilmada eslab qolinsin</label>
+   <button class="btn pri" style="width:100%" id="b">Kirish</button><p class="err" id="m" role="alert">${esc(msg||'')}</p></form><button class="lnk" id="s">Birinchi marta sozlash yoki PIN esdan chiqdi</button></div>`;
+  $('#s').onclick=()=>setup();$('#p').focus();
+  $('#f').onsubmit=async e=>{e.preventDefault();const p=$('#p').value.trim(),k=$('#k').checked;if(!p)return;$('#b').disabled=true;$('#b').textContent='Tekshirilmoqda…';PIN=p;FROM=TO=today();
+    await load();if(ROLE){ss(sessionStorage,'hza_pin',p);if(k)ss(localStorage,'hza_pin',p)}}}
+const chk=(a,b)=>a.length<6?"PIN kamida 6 belgi bo'lsin":a!==b?'Ikkala PIN bir xil emas':'';
+function setup(){
+  $('#root').innerHTML=`<div class="auth"><form class="card" id="f"><h2>Admin PIN o'rnatish</h2><label class="field"><span>O'rnatish kodi (Apps Script'da «adminKodi» beradi)</span><input id="c" inputmode="numeric" autocomplete="off" maxlength="12"></label>${pf('a','Yangi admin PIN (kamida 6 belgi)','new-password')}${pf('b2','PIN ni takrorlang','new-password')}
+   <button class="btn pri" style="width:100%" id="b">Saqlash</button><p class="err" id="m" role="alert"></p></form><button class="lnk" id="s">Kirishga qaytish</button></div>`;
+  $('#s').onclick=()=>login();
+  $('#f').onsubmit=async e=>{e.preventDefault();const a=$('#a').value.trim(),x=chk(a,$('#b2').value.trim());if(x)return void($('#m').textContent=x);$('#b').disabled=true;
+    try{await api('adm_setup',{kod:$('#c').value.trim(),yangi:a});PIN=a;ss(sessionStorage,'hza_pin',a);await load()}catch(er){$('#m').textContent=er.message;$('#b').disabled=false}}}
+function pins(){
+  const o=document.createElement('div');o.className='ov';o.innerHTML=`<form class="card" role="dialog" aria-label="PIN sozlamalari"><h2>PIN kodlar</h2><p class="muted">Kassa PIN bilan kirgan odam faqat bitta kunning kassasini ko'radi. Hozir kassa PIN: <b>${INFO.kassa?"o'rnatilgan":"yo'q"}</b></p>
+   <div class="seg"><button type="button" data-w="kassa" class="on">Kassa PIN</button><button type="button" data-w="admin">Admin PIN</button></div>${pf('a','Yangi PIN (kamida 6 belgi)','new-password')}${pf('b2','PIN ni takrorlang','new-password')}
+   <p class="err" id="m" role="alert"></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="sv">Saqlash</button><button type="button" class="btn" id="cl">Yopish</button>${INFO.kassa?'<button type="button" class="btn" id="rm" style="color:var(--bad)">Kassa PIN ni o\'chirish</button>':''}</div></form>`;
+  document.body.appendChild(o);let w='kassa';const $o=s=>o.querySelector(s),m=t=>$o('#m').textContent=t;
+  o.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{w=b.dataset.w;o.querySelectorAll('[data-w]').forEach(x=>x.classList.toggle('on',x===b))});
+  const send=async y=>{try{const r=await api('adm_pin',{kim:w,yangi:y});INFO.kassa=r.kassa;if(w==='admin'){PIN=y;ss(sessionStorage,'hza_pin',y);if(sg(localStorage,'hza_pin'))ss(localStorage,'hza_pin',y)}o.remove();alertBar(y?'Yangi PIN saqlandi':"Kassa PIN o'chirildi")}catch(e){m(e.message)}};
+  $o('form').onsubmit=e=>{e.preventDefault();const a=$o('#a').value.trim(),x=chk(a,$o('#b2').value.trim());x?m(x):send(a)};
+  $o('#cl').onclick=()=>o.remove();if($o('#rm'))$o('#rm').onclick=()=>{w='kassa';send('')};o.onkeydown=e=>{if(e.key==='Escape')o.remove()};$o('#a').focus()}
+function alertBar(t){const d=document.createElement('div');d.className='card';d.setAttribute('role','status');d.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;margin:0';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+PIN?($('#root').innerHTML='<div class="auth"><p class="muted">Yuklanmoqda…</p></div>',load()):login();
+</script>
+</body>
+</html>
