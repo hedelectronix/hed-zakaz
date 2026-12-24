@@ -259,9 +259,13 @@ function yopBind(){
     FU.id=FU.id||'y'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
     saqla($('#ub'),async()=>{await yozish({id:FU.id,tur:'u',nom:'Uydan',pul:FU.pul,summa:v,izoh:FU.izoh.trim()});FU={summa:'',pul:FU.pul,izoh:'',id:''}},er)};
   $$('[data-del]').forEach(b=>b.onclick=()=>yozDel(yoz().find(x=>x.id===b.dataset.del)));
-  $('#ntg').onclick=async()=>{const m=t=>{const x=$('#nm');if(x)x.textContent=t},b=$('#ntg');if(SAVING)return;if(FN.usd!=null||FN.uzs!=null)return m('Avval «Sanoqni saqlash» ni bosing');
-    SAVING=true;b.disabled=true;m('Yuborilmoqda, yarim daqiqacha kuting…');let x='';try{await api('adm_tg',{date:FROM})}catch(e){x=e.message}SAVING=false;b.disabled=false;m(x||'Telegramga yuborildi')};
-  $('#np').onclick=()=>{chop(d);window.print()};$('#np2').onclick=()=>{chop(d,true);window.print()}}
+  /* RASXOD + kassa varag'ini guruhga yuborish; sq — yozilgan sanoq saqlanmagan bo'lsa, avval saqlanadi */
+  const tg=async sq=>{const m=t=>{const x=$('#nm');if(x)x.textContent=t},B=['#ntg','#np','#np2','#nb'].map(x=>$(x)),kun=FROM;if(SAVING)return;
+    const A=sq&&(FN.usd!=null||FN.uzs!=null)?['usd','uzs'].map(k=>[k,sanNum(d,k)]).filter(x=>x[1]!=null):[];if(A.some(x=>isNaN(x[1])))return m("Yuborilmadi: summani to'g'ri yozing");
+    SAVING=true;B.forEach(x=>x&&(x.disabled=true));m('Telegramga yuborilmoqda, yarim daqiqacha kuting…');let x='';
+    try{for(const [k,v] of A)await yozish({id:'ysan'+kun.replace(/-/g,'')+k,date:kun,tur:'n',nom:'Sanalgan naqd',pul:k,summa:v});if(A.length)FN.usd=FN.uzs=null;await api('adm_tg',{date:kun})}catch(e){x=e.message}
+    SAVING=false;if(!ROLE)return;render();x?m('Telegramga yuborilmadi: '+x):alertBar('Telegramga yuborildi')};
+  $('#ntg').onclick=()=>tg(true);$('#np').onclick=()=>{chop(d);window.print();tg(true)};$('#np2').onclick=()=>{chop(d,true);window.print();tg(false)}}
 function chop(d,yoq){   // bitta hujjat: kunlik RASXOD + kassa yopish varag'i. yoq — kassa sanalmagan
   let p=$('#pr');if(!p){p=document.createElement('div');p.id='pr';document.body.appendChild(p)}
   const T=(w,h,rows,min=0)=>{rows=rows.slice();while(rows.length<min)rows.push(w.map(()=>''));return `<table>${w.map(x=>`<col style="width:${x}%">`).join('')}${h?`<tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>`:''}${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>`},w3=[32,33,35];
