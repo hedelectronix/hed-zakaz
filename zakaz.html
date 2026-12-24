@@ -619,22 +619,22 @@ async function loadMonthCounts(ym){if(!SET||MCB[ym])return;const [y,m]=ym.split(
   try{for(let i=0;i<need.length;i+=8){await Promise.all(need.slice(i,i+8).map(d=>api('list',{date:d}).then(r=>{DAYC[d]={orders:r.orders||[],at:Date.now()}}).catch(()=>{})));saveDC();if(tab==='today'&&CM===ym)updCal()}}
   finally{delete MCB[ym]}}
 /* ---------- kassa: naqd sotuvlar pul turlari bo'yicha ajratilgan (qaytim naqd so'mdan ayirilgan) ---------- */
-const KK=[['uzs',"Naqd so'm"],['usd','Naqd $'],['humo',"Humo (so'm)"],['visa','Visa $']];
+const KK=[['usd','Naqd $'],['uzs',"Naqd so'm"],['humo',"Karta so'm (Humo)"],['visa','Karta $ (Visa)']];
 const kSom=n=>(n<0?'-':'')+String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+$)/g,' ');
-const kFmt=(k,n)=>k==='uzs'||k==='humo'?kSom(n):(n<0?'-':'')+'$'+r2(Math.abs(n));
+const kFmt=(k,n)=>k==='uzs'||k==='humo'?kSom(n)+" so'm":(n<0?'-':'')+'$'+r2(Math.abs(n));
 const kassaOf=o=>{const p=o.paid||{};return {uzs:num(p.uzs)-backOf(o),humo:num(p.humo),visa:num(p.visa),usd:num(p.usd)}};
 // olingan pul narxga to'g'ri kelmasa (masalan 415 000 o'rniga 415) — belgilanadi
 const kassaBad=o=>{if(cur()!=='USD')return false;const k=kassaOf(o),som=k.uzs+k.humo,rest=num(o.total)-k.usd-k.visa;
   if(Math.abs(rest)<=Math.max(3,num(o.total)*0.02))return Math.abs(som)>60000;const r=som/rest;return r<9000||r>16000};
 function kassaCalc(list){const L=list.filter(o=>o.status!=='cancelled'&&o.pay!=='debt').sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||'')));
   const sum={uzs:0,humo:0,visa:0,usd:0};let back=0;L.forEach(o=>{const k=kassaOf(o);for(const x in sum)sum[x]+=k[x];back+=backOf(o)});return {L,sum,back,bad:L.filter(kassaBad)}}
-function kassaTable(c,line){const C=KK.filter(([k])=>k!=='visa'||c.L.some(o=>num((o.paid||{}).visa)>0));const td=`padding:5px 6px;border-bottom:1px solid ${line};white-space:nowrap`,r=td+';text-align:right';
-  return `<table style="width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums"><thead><tr><th style="${td};text-align:left">Buyurtma</th><th style="${r}">Narxi</th>${C.map(([,n])=>`<th style="${r}">${n}</th>`).join('')}</tr></thead><tbody>${c.L.map(o=>{const k=kassaOf(o);return `<tr><td style="${td}">${kassaBad(o)?'⚠️ ':''}<b>${esc(String(o.no||'').replace(/^Z-\d+-/,'№ '))}</b> · ${esc(o.time||'')} · ${esc(o.seller||'')}</td><td style="${r}">${fmt(num(o.total))}</td>${C.map(([x])=>`<td style="${r}">${Math.abs(k[x])>0.004?kFmt(x,k[x]):''}</td>`).join('')}</tr>`}).join('')}</tbody><tfoot><tr style="font-weight:800"><td style="${td}">JAMI</td><td style="${r}">${fmt(c.L.reduce((a,o)=>a+num(o.total),0))}</td>${C.map(([x])=>`<td style="${r}">${kFmt(x,c.sum[x])}</td>`).join('')}</tr></tfoot></table>`}
+function kassaTable(c,line){const C=KK;const td=`padding:5px 6px;border-bottom:1px solid ${line};white-space:nowrap`,r=td+';text-align:right';
+  return `<table style="width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums"><thead><tr><th style="${td};text-align:left">Buyurtma</th><th style="${r}">Sotuv narxi</th>${C.map(([,n])=>`<th style="${r}">${n}</th>`).join('')}</tr></thead><tbody>${c.L.map(o=>{const k=kassaOf(o);return `<tr><td style="${td}">${kassaBad(o)?'⚠️ ':''}<b>${esc(String(o.no||'').replace(/^Z-\d+-/,'№ '))}</b> · ${esc(o.time||'')} · ${esc(o.seller||'')}</td><td style="${r}">${fmt(num(o.total))}</td>${C.map(([x])=>`<td style="${r}">${Math.abs(k[x])>0.004?kFmt(x,k[x]):''}</td>`).join('')}</tr>`}).join('')}</tbody><tfoot><tr style="font-weight:800"><td style="${td}">JAMI</td><td style="${r}"><small style="display:block;font-weight:400">Sotuv narxi</small>${fmt(c.L.reduce((a,o)=>a+num(o.total),0))}</td>${C.map(([x,n])=>`<td style="${r}"><small style="display:block;font-weight:400">${n}</small>${kFmt(x,c.sum[x])}</td>`).join('')}</tr></tfoot></table>`}
 const kassaBadTxt=c=>c.bad.length?`⚠️ Tekshiring: ${c.bad.map(o=>String(o.no||'').replace(/^Z-\d+-/,'№ ')).join(', ')} — olingan pul narxga to'g'ri kelmayapti`:'';
 function kassaCard(){const c=kassaCalc(ORD.filter(o=>(o._d||o.date)===VD));if(!c.L.length)return '';
   const box=(n,v)=>`<div style="flex:1 1 140px;border:1px solid var(--line);border-radius:12px;padding:10px 12px"><small class="muted">${n}</small><b style="display:block;font-size:20px;white-space:nowrap">${v}</b></div>`;
   return `<div class="card" id="zKassa"><h3 style="margin-bottom:2px">Kassa · ${dmy(VD)}</h3><p class="hint" style="margin:0 0 10px">Hamma sotuvchilar, faqat naqd sotuvlar. Kassani yopayotganda shu summalar bilan solishtiring.</p>
-   <div style="display:flex;flex-wrap:wrap;gap:8px">${box("Naqd so'm",kSom(c.sum.uzs)+" so'm")}${box('Naqd $',kFmt('usd',c.sum.usd))}${box('Karta Humo',kSom(c.sum.humo)+" so'm")}${c.sum.visa>0?box('Visa karta',kFmt('visa',c.sum.visa)):''}</div>
+   <div style="display:flex;flex-wrap:wrap;gap:8px">${KK.map(([k,n])=>box('Olingan '+n.charAt(0).toLowerCase()+n.slice(1),kFmt(k,c.sum[k]))).join('')}</div>
    ${c.back>0?`<p class="hint" style="margin:8px 0 0">Naqd so'mdan qaytim ayirilgan: -${kSom(c.back)} so'm</p>`:''}${c.bad.length?`<p style="margin:8px 0 0;color:var(--bad);font-weight:600">${esc(kassaBadTxt(c))}</p>`:''}
    <div style="overflow-x:auto;margin-top:10px">${kassaTable(c,'var(--line)')}</div></div>`}
 /* ---------- kunlik hisobotni printerda chiqarish (A4) ---------- */
