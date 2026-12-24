@@ -51,6 +51,7 @@ select{font:inherit;color:inherit;width:100%;border:1px solid var(--line);backgr
 .ic{border:0;background:none;padding:6px 8px;border-radius:8px}
 .ic:hover{background:var(--soft)}
 .plus{color:var(--ok);font-weight:700}.minus{color:var(--bad);font-weight:700}
+.xl{font-size:19px;border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px;margin:2px 0 12px}.xl small{font-size:13px}
 .field b .plus{color:var(--ok)}.field b .minus{color:var(--bad)}
 #pr{display:none}
 @page{size:A4;margin:12mm 15mm}
@@ -219,14 +220,24 @@ function yopData(){
 const sanVal=(d,k)=>{if(FN.d!==FROM)FN={d:FROM,usd:null,uzs:null};const s=d.san(k);return FN[k]!=null?FN[k]:s==null?'':String(s)};
 const sanNum=(d,k)=>{const t=sanVal(d,k).trim();return t===''?null:t==='0'?0:sumOf(t,k)||NaN};
 const farq=(d,k)=>{const n=sanNum(d,k),f=k==='usd'?usd:som;if(n==null)return '';if(isNaN(n))return `<span class="minus">Summa xato</span>`;const v=n-d.net[k];
-  return Math.abs(v)<0.005?'<span class="plus">To\'g\'ri chiqdi</span>':`<span class="${v<0?'minus':'plus'}">${f(Math.abs(v))} ${v<0?'kam':'ortiq'}</span>`};
+  return Math.abs(v)<0.005?'<span class="plus">To\'g\'ri chiqdi</span>':`<span class="${v<0?'minus':'plus'}">${f(Math.abs(v))} ${v<0?'kam':"ko'p"}</span>`};
+function xulosa(d){
+  const A=[['usd','naqd $',usd],['uzs',"naqd so'm",som]].map(([k,n,f])=>({n,f,v:sanNum(d,k),t:d.net[k]})),B=A.filter(x=>x.v!=null);
+  if(!B.length)return "<span class=\"muted\">Kassadagi pulni sanab, yuqoriga yozing.</span>";
+  if(B.some(x=>isNaN(x.v)))return "<span class=\"minus\">Summani to'g'ri yozing</span>";
+  const X=B.filter(x=>Math.abs(x.v-x.t)>=0.005),q=A.length>B.length?`<br><small class="muted">${A.find(x=>x.v==null).n} hali yozilmagan</small>`:'';
+  return X.length?`<span class="minus">✕ Kassa noto'g'ri: ${X.map(x=>`${x.f(Math.abs(x.v-x.t))} ${x.v<x.t?'kam':"ko'p"}`).join(', ')}</span>${q}`:q?`<span class="plus">✓ ${B[0].n} to'g'ri</span>${q}`:"<span class=\"plus\">✓ Kassa to'g'ri</span>"}
 function vYop(){
   if(!INFO.yoz)return eski();
   if(FROM!==TO)return '<div class="card"><p class="muted" style="margin:0">Kassa bitta kun bo\'yicha yopiladi. Tepadan "Bugun", "Kecha" yoki kalendardan bitta kunni tanlang.</p></div>';
   const d=yopData(),bosh='<p class="muted" style="margin:0">Yozuv yo\'q.</p>',k4=r=>KK.map(([k,,f])=>`<td>${Math.abs(r[k])>0.004?f(r[k]):''}</td>`).join('');
   const jm=T=>{const r={usd:0,uzs:0,humo:0,visa:0};for(const y of T)r[y.pul]+=BEL[y.tur]*y.summa;return r},row=(n,r)=>`<tr><td>${n}</td>${k4(r)}</tr>`;
   const list=(T,h)=>T.length?table([h,'Summa','Izoh'],T.map(y=>`<tr><td><b>${esc(y.nom)}</b>${y.tur==='x'||y.tur==='u'?'':` <span class="muted">${AMAL[y.tur]}</span>`}</td><td>${bel(y)}${y.pul==='humo'||y.pul==='visa'?' (karta)':''}</td><td class="l w">${esc(y.izoh)}</td></tr>`).join('')):bosh;
-  return `<div class="card"><h2>1. Savdo puli</h2><div class="boxes">${KK.map(([k,n,f])=>box(n,f(d.savdo[k]))).join('')}</div></div>
+  const kir=(k,n,f)=>`<label class="field"><span>${n}</span><input id="n${k}" inputmode="decimal" maxlength="20" autocomplete="off" placeholder="0" value="${esc(sanVal(d,k))}"><small class="muted">Qolishi kerak: <b>${f(d.net[k])}</b></small><b id="f${k}">${farq(d,k)}</b></label>`;
+  return `<div class="card"><h2>Kassa hisobi</h2><form id="nf"><div class="boxes" style="grid-template-columns:1fr 1fr">${kir('usd','Kassadagi naqd $',usd)}${kir('uzs',"Kassadagi naqd so'm",som)}</div>
+    <div id="xl" class="xl" role="status">${xulosa(d)}</div>
+    <div class="fa"><button class="btn pri" id="nb">Sanoqni saqlash</button><button type="button" class="btn" id="np">Chop etish</button><span class="muted" id="nm" role="alert"></span></div></form></div>
+   <div class="card"><h2>1. Savdo puli</h2><div class="boxes">${KK.map(([k,n,f])=>box(n,f(d.savdo[k]))).join('')}</div></div>
    <div class="card"><h2>2. Uydan kelgan pul</h2>${d.U.length?table(['Vaqti','Summa','Izoh',''],d.U.map(y=>`<tr><td>${esc(y.time)}</td><td>${bel(y)}</td><td class="l w">${esc(y.izoh)}</td><td><button class="ic" data-del="${esc(y.id)}" aria-label="O'chirish" title="O'chirish">✕</button></td></tr>`).join('')):''}
     <form id="uf" class="fg" style="margin-top:8px;align-items:end"><label class="field"><span>Izoh (shart emas)</span><input id="ui" maxlength="200" autocomplete="off" value="${esc(FU.izoh)}"></label><label class="field"><span>Summa</span><input id="us" inputmode="decimal" maxlength="20" autocomplete="off" placeholder="0" value="${esc(FU.summa)}"></label><label class="field"><span>Pul turi</span><select id="up"><option value="usd">Naqd $</option><option value="uzs" ${FU.pul==='uzs'?'selected':''}>Naqd so'm</option></select></label><button class="btn" id="ub">Qo'shish</button></form><p class="err" id="um" role="alert" style="margin:6px 0 0"></p></div>
    <div class="card"><h2>3. Kimdan / kimga</h2>${list(d.Q,'Kim')}</div>
@@ -234,11 +245,10 @@ function vYop(){
    <div class="card"><h2>5. Qaytim</h2>${d.B.length?table(['Buyurtma','Olingan $','Qaytim $',"Berilgan so'm"],d.B.map(o=>`<tr><td><b>${esc(no(o))}</b> · ${esc(o.seller)}</td><td>${usd(pul(o).usd+pul(o).visa)}</td><td>${qaytimD(o)?usd(qaytimD(o)):''}</td><td>−${som(backOf(o))}</td></tr>`).join('')):bosh}</div>
    <div class="card"><h2>6. Naqd pul</h2>${table(['',...KK.map(k=>k[1])],row('Savdo puli',d.savdo)+(d.U.length?row('Uydan keldi',jm(d.U)):'')+(d.Q.length?row('Kimdan / kimga',jm(d.Q)):'')+(d.X.length?row('Xarajat',jm(d.X)):'')+(d.j.back?row('Qaytim',{usd:0,uzs:-d.j.back,humo:0,visa:0}):''),
      `<td>QOLISHI KERAK</td>${KK.map(([k,n,f])=>`<td><small>${n}</small>${f(d.net[k])}</td>`).join('')}`)}
-    <form id="nf" style="margin-top:12px"><div class="boxes" style="grid-template-columns:1fr 1fr"><label class="field"><span>Sanalgan dollar</span><input id="nusd" inputmode="decimal" maxlength="20" autocomplete="off" value="${esc(sanVal(d,'usd'))}"><b id="fusd">${farq(d,'usd')}</b></label><label class="field"><span>Sanalgan so'm</span><input id="nuzs" inputmode="decimal" maxlength="20" autocomplete="off" value="${esc(sanVal(d,'uzs'))}"><b id="fuzs">${farq(d,'uzs')}</b></label></div>
-    <div class="fa"><button class="btn pri" id="nb">Sanoqni saqlash</button><button type="button" class="btn" id="np">Chop etish</button><span class="muted" id="nm" role="alert"></span></div></form></div>`}
+</div>`}
 function yopBind(){
   const F=$('#nf');if(!F)return;const d=yopData();
-  for(const k of ['usd','uzs'])$('#n'+k).oninput=e=>{FN[k]=e.target.value;$('#f'+k).innerHTML=farq(d,k)};
+  for(const k of ['usd','uzs'])$('#n'+k).oninput=e=>{FN[k]=e.target.value;$('#f'+k).innerHTML=farq(d,k);$('#xl').innerHTML=xulosa(d)};
   const saqla=async(b,ish,xato)=>{if(SAVING)return;SAVING=true;b.disabled=true;let x='';try{await ish()}catch(e){x=e.message}SAVING=false;if(!ROLE)return;if(x){b.disabled=false;xato(x)}else{render();alertBar('Saqlandi')}};
   const yozish=async y=>{const r=await api('adm_yoz',{yozuv:{kassa:true,izoh:'',date:FROM,...y}});INFO.yoz=yoz().filter(z=>z.id!==r.yozuv.id).concat(r.yozuv)};
   F.onsubmit=e=>{e.preventDefault();const m=$('#nm'),A=['usd','uzs'].map(k=>[k,sanNum(d,k)]).filter(x=>x[1]!=null);
