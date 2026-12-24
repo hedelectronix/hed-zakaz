@@ -132,6 +132,11 @@ main{max-width:720px;margin:0 auto;padding:14px 16px 120px}
 .stk{color:var(--ink2)}
 @media (min-width:900px){main,.sticky .in{max-width:900px}}
 @media (max-width:380px){.pr{width:80px}.qty input{width:46px}}
+.field .pm{position:relative;display:block;margin:0;color:inherit}
+.pm input{padding-left:36px!important;padding-right:56px!important;font-size:16px}
+.pm i,.pm em{position:absolute;top:50%;transform:translateY(-50%);font-style:normal;pointer-events:none;z-index:1}
+.pm i{left:14px;font-weight:800;font-size:18px}.pm em{right:14px;color:var(--ink2);font-size:14px}
+.pm .pl{color:var(--ok)}.pm .mn{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -396,7 +401,8 @@ function viewNew(pend){
     <tr class="xnew"><td class="xn">${F.lines.length+1}</td><td class="c-n" colspan="6" style="padding:0"><div class="xsearch"><input type="search" id="zQ" placeholder="${linked()?'Mahsulot nomi, artikul yoki shtrix-kodni yozing…':'Mahsulot nomini yozing…'}" autocomplete="off"></div></td></tr><tr class="xres"><td colspan="7"><div id="zRes"></div></td></tr>
     </tbody><tfoot><tr><td colspan="4" id="zLf">Jami: ${F.lines.length} xil, ${r2(F.lines.reduce((a,l)=>a+num(l.qty),0))} dona</td><td class="c-s"><b>${fmt(total())}</b></td><td></td><td id="zRf" class="c-r">${F.lines.filter(l=>l.rdy).length}/${F.lines.length}</td></tr></tfoot></table></div>
     <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn sm" id="zMan">+ Qo'lda kiritish</button></div></div>
-  ${debt?'':`<div class="card"><h3>Olingan pul</h3><div class="row2">${PAYK.map(([k,n,u])=>`<label class="field"><span>${n} (${u})</span><input type="text" inputmode="decimal" data-paid="${k}" value="${esc((F.paid&&F.paid[k])||'')}" placeholder="0" autocomplete="off" aria-label="${n}"></label>`).join('')}</div><label class="field"><span>Qaytim (so'm)</span><input type="text" inputmode="numeric" id="zBack" value="${esc(F.back||'')}" placeholder="0" autocomplete="off"></label><b id="zPaidSum">${esc(formTxt())}</b></div>`}
+  ${debt?'':`<div class="card"><h3>Mijozdan olindi</h3><div class="row2">${PAYK.map(([k,n,u])=>`<label class="field"><span>${n}</span><span class="pm"><i class="pl">+</i><input type="text" inputmode="decimal" data-paid="${k}" value="${esc((F.paid&&F.paid[k])||'')}" placeholder="0" autocomplete="off" aria-label="${n}"><em>${u}</em></span></label>`).join('')}</div>
+    <h3 style="margin-top:8px">Mijozga qaytim berildi</h3><label class="field"><span>Qaytim bo'lmasa, bo'sh qoldiring</span><span class="pm"><i class="mn">−</i><input type="text" inputmode="numeric" id="zBack" value="${esc(F.back||'')}" placeholder="0" autocomplete="off" aria-label="Qaytim, so'm"><em>so'm</em></span></label><b id="zPaidSum" style="font-size:18px">${esc(formTxt())}</b></div>`}
   <div class="card"><label class="field" style="margin:0"><span>Izoh</span><textarea id="zNote" rows="2" maxlength="500" placeholder="Masalan: ertaga ertalab olib ketadi">${esc(F.note)}</textarea></label></div>`;
   $('#bar').innerHTML=`<div class="sticky"><div class="in"><div class="sum" id="zSum">${sumHTML()}</div><button class="btn" id="zClr">Tozalash</button><button class="btn pri" id="zSave" ${F.lines.length?'':'disabled'}>${ed?"O'zgarishlarni saqlash":'Saqlash'}</button></div></div>`;
   $$('[data-pay]').forEach(b=>b.onclick=()=>{F.pay=b.dataset.pay;saveDraft();render()});
