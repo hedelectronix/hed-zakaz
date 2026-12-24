@@ -623,14 +623,15 @@ const KK=[['usd','Naqd $'],['uzs',"Naqd so'm"],['humo',"Karta so'm (Humo)"],['vi
 const kSom=n=>(n<0?'-':'')+String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+$)/g,' ');
 const kFmt=(k,n)=>k==='uzs'||k==='humo'?kSom(n)+" so'm":(n<0?'-':'')+'$'+r2(Math.abs(n));
 const kassaOf=o=>{const p=o.paid||{};return {uzs:num(p.uzs)-backOf(o),humo:num(p.humo),visa:num(p.visa),usd:num(p.usd)}};
-// olingan pul narxga to'g'ri kelmasa (masalan 415 000 o'rniga 415) — belgilanadi
-const kassaBad=o=>{if(cur()!=='USD')return false;const k=kassaOf(o),som=k.uzs+k.humo,rest=num(o.total)-k.usd-k.visa;
-  if(Math.abs(rest)<=Math.max(3,num(o.total)*0.02))return Math.abs(som)>60000;const r=som/rest;return r<9000||r>16000};
+// narxidan ko'p olingan bo'lsa — foyda, belgilanmaydi; faqat kam olingan yoki raqami aniq xato (415 000 o'rniga 415) bo'lsa belgilanadi
+const kassaBad=o=>{if(cur()!=='USD')return false;const t=num(o.total),k=kassaOf(o),som=k.uzs+k.humo,rest=t-k.usd-k.visa;
+  if(rest>Math.max(3,t*0.02)){const r=som/rest;return r<9000||(r>25000&&som>500000)}
+  return som<0?som<rest*16000-60000:-rest>t&&-rest>100};
 function kassaCalc(list){const L=list.filter(o=>o.status!=='cancelled'&&o.pay!=='debt').sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||'')));
   const sum={uzs:0,humo:0,visa:0,usd:0};let back=0;L.forEach(o=>{const k=kassaOf(o);for(const x in sum)sum[x]+=k[x];back+=backOf(o)});return {L,sum,back,bad:L.filter(kassaBad)}}
 function kassaTable(c,line){const C=KK;const td=`padding:5px 6px;border-bottom:1px solid ${line};white-space:nowrap`,r=td+';text-align:right';
   return `<table style="width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums"><thead><tr><th style="${td};text-align:left">Buyurtma</th><th style="${r}">Sotuv narxi</th>${C.map(([,n])=>`<th style="${r}">${n}</th>`).join('')}</tr></thead><tbody>${c.L.map(o=>{const k=kassaOf(o);return `<tr><td style="${td}">${kassaBad(o)?'⚠️ ':''}<b>${esc(String(o.no||'').replace(/^Z-\d+-/,'№ '))}</b> · ${esc(o.time||'')} · ${esc(o.seller||'')}</td><td style="${r}">${fmt(num(o.total))}</td>${C.map(([x])=>`<td style="${r}">${Math.abs(k[x])>0.004?kFmt(x,k[x]):''}</td>`).join('')}</tr>`}).join('')}</tbody><tfoot><tr style="font-weight:800"><td style="${td}">JAMI</td><td style="${r}"><small style="display:block;font-weight:400">Sotuv narxi</small>${fmt(c.L.reduce((a,o)=>a+num(o.total),0))}</td>${C.map(([x,n])=>`<td style="${r}"><small style="display:block;font-weight:400">${n}</small>${kFmt(x,c.sum[x])}</td>`).join('')}</tr></tfoot></table>`}
-const kassaBadTxt=c=>c.bad.length?`⚠️ Tekshiring: ${c.bad.map(o=>String(o.no||'').replace(/^Z-\d+-/,'№ ')).join(', ')} — olingan pul narxga to'g'ri kelmayapti`:'';
+const kassaBadTxt=c=>c.bad.length?`⚠️ Tekshiring: ${c.bad.map(o=>String(o.no||'').replace(/^Z-\d+-/,'№ ')).join(', ')} — olingan pul kam yoki xato yozilgan`:'';
 function kassaCard(){const c=kassaCalc(ORD.filter(o=>(o._d||o.date)===VD));if(!c.L.length)return '';
   const box=(n,v)=>`<div style="flex:1 1 140px;border:1px solid var(--line);border-radius:12px;padding:10px 12px"><small class="muted">${n}</small><b style="display:block;font-size:20px;white-space:nowrap">${v}</b></div>`;
   return `<div class="card" id="zKassa"><h3 style="margin-bottom:2px">Kassa · ${dmy(VD)}</h3><p class="hint" style="margin:0 0 10px">Hamma sotuvchilar, faqat naqd sotuvlar. Kassani yopayotganda shu summalar bilan solishtiring.</p>
