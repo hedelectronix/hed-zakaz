@@ -137,12 +137,16 @@ function vKassa(){
    ${ORD.length>L.length?`<p class="muted" style="margin:8px 0 0">Bekor qilingan: ${ORD.length-L.length} ta (hisobga kirmaydi)</p>`:''}</div>`;
   if(one)h+=`<div class="card"><h2>Naqd sotuvlar</h2>${C.length?table(['Buyurtma','Sotuv narxi',...KK.map(k=>k[1])],
       C.slice().sort((a,b)=>String(a.time).localeCompare(b.time)).map(o=>`<tr><td>${bad(o)?'⚠️ ':''}<b>${esc(no(o))}</b> · ${esc(o.time)} · ${esc(o.seller)}</td><td>${usd(num(o.total))}</td>${kCells(pul(o))}</tr>`).join(''),
-      `<td>JAMI</td><td><small>Sotuv narxi</small>${usd(j.cash)}</td>${kFoot(j)}`):'<p class="muted">Bu kuni naqd sotuv yo\'q.</p>'}</div>`;
+      `<td>JAMI</td><td><small>Sotuv narxi</small>${usd(j.cash)}</td>${kFoot(j)}`):'<p class="muted">Bu kuni naqd sotuv yo\'q.</p>'}</div>`+(ROLE==='admin'?qarzSot(L.filter(o=>o.pay==='debt'),j):'');
   else{const D=[...groupBy(L,o=>o.date)].sort((a,b)=>b[0].localeCompare(a[0]));
     h+=`<div class="card"><h2>Kunlar bo'yicha</h2><p class="muted" style="margin:-6px 0 8px">Kunni bossangiz, shu kunning kassasi ochiladi.</p>${D.length?table(['Kun','Soni','Jami savdo','Naqd savdo','Qarzga',...KK.map(k=>k[1])],
       D.map(([d,l])=>{const x=jam(l);return `<tr class="go" data-day="${d}" tabindex="0"><td><b>${dmy(d)}</b></td><td>${x.n}</td><td>${usd(x.all)}</td><td>${usd(x.cash)}</td><td>${usd(x.debt)}</td>${kCells(x)}</tr>`}).join(''),
       `<td>JAMI</td><td><small>Soni</small>${j.n}</td><td><small>Jami savdo</small>${usd(j.all)}</td><td><small>Naqd savdo</small>${usd(j.cash)}</td><td><small>Qarzga</small>${usd(j.debt)}</td>${kFoot(j)}`):'<p class="muted">Bu davrda buyurtma yo\'q.</p>'}</div>`}
   return h}
+function qarzSot(Z,j){   // qarzga sotuvlar: kimga, nima, qancha
+  return `<div class="card"><h2>Qarz sotuvlar</h2>${Z.length?table(['Buyurtma','Mijoz','Tovarlar','Sotuv narxi'],
+    Z.slice().sort((a,b)=>String(a.time).localeCompare(b.time)).map(o=>`<tr><td><b>${esc(no(o))}</b> · ${esc(o.time)} · ${esc(o.seller)}</td><td class="l"><b>${esc(o.client||'—')}</b></td><td class="l" style="white-space:normal;min-width:200px">${(o.lines||[]).map(l=>esc(l.name)+' × '+num(l.qty)).join('<br>')}</td><td>${usd(num(o.total))}</td></tr>`).join(''),
+    `<td>JAMI</td><td></td><td></td><td><small>Sotuv narxi</small>${usd(j.debt)}</td>`,3):'<p class="muted">Bu kuni qarzga sotuv yo\'q.</p>'}</div>`}
 function vSellers(){
   const L=act(),j=jam(L),S=[...groupBy(L,o=>o.seller||'—')].map(([n,l])=>({...jam(l),name:n,l,cnt:l.length})).sort((a,b)=>b.all-a.all);
   return `<div class="card"><h2>Sotuvchilar natijasi</h2><p class="muted" style="margin:-6px 0 8px">Sotuvchini bossangiz, uning buyurtmalari ochiladi.</p>${S.length?table(['Sotuvchi','Buyurtma','Jami savdo','Ulushi',"O'rtacha buyurtma",'Naqd savdo','Qarzga'],
