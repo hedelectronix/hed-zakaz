@@ -231,6 +231,56 @@ const prods=()=>_PR||(_PR=Object.values(P).sort((a,b)=>String(a.name).localeComp
 const hayOf=(x,f)=>{let v=_HAY.get(x);if(v===undefined){v=f(x).toLowerCase();_HAY.set(x,v)}return v};
 const ownNames=()=>_OWN||(_OWN=new Set(prods().map(p=>norm(p.name))));
 const sellers=()=>((INIT&&INIT.sellers)||[]).filter(Boolean);
+/* ---------- aqlli qidiruv: qisqartma, xato yozuv va narxnomadagi to'liq nomni bog'laydi ---------- */
+const SYN={d3:'ddr3',d4:'ddr4',d5:'ddr5',dddr4:'ddr4',kings:'kingston',kingstone:'kingston',gig:'gigabyte',gigabayt:'gigabyte',gigabait:'gigabyte',espon:'epson',enerex:'einarex',enerix:'einarex',eneraks:'einarex',eineraxe:'einarex',len:'lenovo',rapo:'rapoo',mchoose:'mchose',ziffler:'zifler',sped:'speed',spped:'speed',kingspeck:'kingspec',qora:'black',кора:'black',черный:'black',oq:'white',белый:'white',wh:'white',bronza:'bronze',key:'klaviatura',keyboard:'klaviatura',клавиатура:'klaviatura',mouse:'sichqoncha',mishka:'sichqoncha',мышка:'sichqoncha',мышь:'sichqoncha',кейс:'case',корпус:'case',cooler:'cooler',кулер:'cooler',coler:'cooler',blok:'psu',block:'psu',блок:'psu',naush:'naushnik',naushn:'naushnik',kalonka:'kolonka',calonka:'kolonka',printer:'printer',r3:'ryzen3',r5:'ryzen5',r7:'ryzen7',r9:'ryzen9',protsessor:'cpu',operativka:'ram',ozu:'ram',озу:'ram'};
+const cpt=s=>String(s).toLowerCase().replace(/[^a-z0-9а-яё]/g,'');
+const wordsOf=s=>String(s).toLowerCase().split(/[^a-z0-9а-яё]+/).filter(Boolean);
+const _SH=new WeakMap();let _VC={src:null,own:null,v:null};
+const shOf=(x,txt)=>{let v=_SH.get(x);if(!v){const t=txt(x);v={c:cpt(t),w:wordsOf(t)};_SH.set(x,v)}return v};
+const pTxt=x=>x.name+' '+(x.sku||'')+' '+(x.barcode||'')+' '+(x.brand||''),cTxt=x=>x.full+' '+x.cat;
+function lev(a,b,m){if(Math.abs(a.length-b.length)>m)return m+1;let p=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]}
+function vocab(){const own=prods();if(_VC.src!==CALC||_VC.own!==own){const v=new Set();for(const c of CALC)for(const w of shOf(c,cTxt).w)if(w.length>4&&/^[a-zа-яё]+$/.test(w))v.add(w);for(const p of own)for(const w of shOf(p,pTxt).w)if(w.length>4&&/^[a-zа-яё]+$/.test(w))v.add(w);_VC={src:CALC,own,v}}return _VC.v}
+function tokens(raw){let s=' '+String(raw).toLowerCase()+' ';
+  s=s.replace(/^\s*\d{1,2}[).]\s+/,' ').replace(/\d+([.,]\d+)?\s*\$/g,' ').replace(/(^|\s)\d+\s*-?(ta|та|шт|dona|дона|talik)(?=[\s.,)]|$)/g,' ').replace(/(\d)\s+(gb|tb|hz|w|mhz|mm)(?=[\s.,/-]|$)/g,'$1$2').replace(/(^|\s)gb(?=\s)/g,' gigabyte').replace(/(^|\s)(nm|lnm|nq|lnq|ip|kb|ms|mf|lbp|rx|h|l|r|s)\s+(?=\d{2,4}(\s|$))/g,'$1$2').replace(/(\d)\s*(гб|gbt)(?=\s)/g,'$1gb');
+  const v=vocab();return s.split(/[\s\-–—_/,:;()+|"«»]+/).map(w=>w.replace(/^[.*]+|[.*]+$/g,'')).filter(Boolean).map(w=>Object.hasOwn(SYN,w)?SYN[w]:cpt(w)).filter(Boolean).map(w=>{
+    if(w.length<5||!/^[a-zа-яё]+$/.test(w))return [w];for(const x of v)if(x.includes(w))return [w];   // bor so'z — o'zgarmaydi
+    const m=w.length>7?2:1,n=[];for(const x of v)if(lev(w,x,m)<=m)n.push(x);return n.length?n:[w]})}
+const hitTok=(h,t)=>t.some(w=>w.length>2&&!/^\d{3}$/.test(w)?h.c.includes(w):h.w.some(x=>x.startsWith(w)||(/^\d{3}$/.test(w)&&x.replace(/^[a-zа-яё]+/,'').startsWith(w))));
+/* lvl: 1 — yozilgani aynan bor, 2 — qisqartma/xato orqali topildi, 3 — bitta so'zi mos kelmadi */
+function smartFind(raw,max=30){const t=String(raw).trim().toLowerCase();if(!t)return {hits:[],ch:[],lvl:0};
+  const ws=t.split(/\s+/),own=ownNames(),P1=prods(),C1=CALC.filter(c=>!own.has(norm(c.name)));
+  const has=s=>ws.every(w=>s.includes(w));
+  const h1=P1.filter(p=>has(hayOf(p,pTxt))),c1=C1.filter(c=>has(hayOf(c,cTxt)));
+  const cut=(h,c,lvl)=>({hits:h.slice(0,max),ch:c.slice(0,Math.max(0,max-Math.min(h.length,max))),lvl});
+  if(h1.length+c1.length)return cut(h1,c1,1);
+  const tk=tokens(raw);if(!tk.length)return cut([],[],0);const by=(a,b)=>a.name.length-b.name.length;
+  const f=k=>{const ok=h=>{let miss=0;for(const x of tk)if(!hitTok(h,x)&&++miss>k)return false;return true};return [P1.filter(p=>ok(shOf(p,pTxt))).sort(by),C1.filter(c=>ok(shOf(c,cTxt))).sort(by)]};
+  let [h,c]=f(0);if(h.length+c.length)return cut(h,c,2);
+  if(tk.length>2){[h,c]=f(1);if(h.length+c.length)return cut(h,c,3)}
+  return cut([],[],0)}
+/* qo'lda qatorda nom yozilayotganda narxnomadan variantlar */
+let NMI=null;
+function nmClose(){const b=$('#nmRes');if(b)b.remove();NMI=null}
+function nmShow(x){const i=+x.dataset.nm,raw=x.value.trim();if(raw.length<2)return nmClose();
+  const {hits,ch}=smartFind(raw,12);if(!hits.length&&!ch.length)return nmClose();
+  let b=$('#nmRes');if(!b){b=document.createElement('div');b.id='nmRes';b.className='res';document.body.appendChild(b)}NMI=x;
+  b.innerHTML=hits.map(p=>`<div class="item" data-np="${esc(p.id)}"><div class="nm"><b>${esc(p.name)}</b><small>${stockTxt(p.id)}</small></div><b>${fmt(num(p.price))}</b></div>`).join('')+ch.map(c=>`<div class="item" data-nc="${esc(c.key)}"><div class="nm"><b>${esc(c.name)}</b><small>${esc(c.cat)}</small></div><b>${c.price>0?fmt(c.price):'—'}</b></div>`).join('');
+  const r=x.getBoundingClientRect(),vh=window.innerHeight,below=vh-r.bottom-8,up=below<180&&r.top>below,w=Math.min(Math.max(r.width,300),window.innerWidth-16);
+  b.style.cssText=`position:fixed;z-index:15;margin:0;box-shadow:0 10px 30px rgba(0,0,0,.18);width:${w}px;left:${Math.max(8,Math.min(r.left,window.innerWidth-w-8))}px;max-height:${Math.min(300,up?r.top-8:below)}px;${up?`bottom:${vh-r.top+2}px`:`top:${r.bottom+2}px`}`;
+  b.onmousedown=e=>e.preventDefault();$$('.item',b).forEach(el=>el.onclick=()=>nmPick(i,el))}
+function nmPick(i,el){const l=F.lines[i],x=NMI;if(!l||l.src!=='manual')return nmClose();if(x)x.onchange=null;   // yozilgan qisqa nom tanlangan nom ustiga yozilmasin
+  const c=el.dataset.nc&&CALC.find(y=>y.key===el.dataset.nc),p=el.dataset.np&&P[el.dataset.np];nmClose();if(!c&&!p)return;
+  const keep={qty:num(l.qty)||1,rdy:l.rdy||0},pr=num(l.price);
+  F.lines[i]=p?{pid:p.id,unit:p.unit||'dona',name:p.name,...keep,price:pr>0?pr:num(p.price)}:{src:'calc',cat:c.cat,name:c.name,...keep,price:pr>0?pr:c.price};
+  saveDraft();render();setTimeout(()=>focusField(i,'q'),30)}
+function nmKey(e){const it=$$('#nmRes .item');if(!it.length||NMI!==e.currentTarget)return false;let s=it.findIndex(y=>y.classList.contains('sel'));
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(e.key==='ArrowUp'&&s<0)return false;e.preventDefault();s+=e.key==='ArrowDown'?1:-1;if(s>=it.length)s=0;it.forEach((y,k)=>y.classList.toggle('sel',k===s));if(s>=0)it[s].scrollIntoView({block:'nearest'});return true}
+  if(e.key==='Enter'&&s>=0){e.preventDefault();nmPick(+e.currentTarget.dataset.nm,it[s]);return true}
+  if(e.key==='Escape'){e.preventDefault();nmClose();return true}
+  if(e.key==='Enter'||e.key==='Tab')nmClose();return false}
+window.addEventListener('scroll',e=>{if(NMI&&!(e.target&&e.target.id==='nmRes'))nmClose()},true);
+
 
 /* ---------- navbat: internet yo'qligida saqlangan buyurtmalar ---------- */
 let FLUSHING=null;
@@ -414,11 +464,8 @@ function viewNew(pend){
   $$('[data-paid]').forEach(x=>x.oninput=()=>{F.paid=F.paid||{};F.paid[x.dataset.paid]=x.value;saveDraft();updBack()});
   const bk=$('#zBack');if(bk)bk.oninput=()=>{F.back=bk.value;saveDraft();updBack()};const bu=$('#zBackUsd');if(bu)bu.oninput=()=>{F.backUsd=bu.value;saveDraft();updBack()};
   const q=$('#zQ');let qt=0;const run=()=>{qt=0;const raw=q.value.trim(),t=raw.toLowerCase();const bx=$('#zRes');if(!t){bx.innerHTML='';return}
-    const words=t.split(/\s+/);const has=s=>words.every(w=>s.includes(w));
-    const hits=prods().filter(p=>has(hayOf(p,x=>x.name+' '+(x.sku||'')+' '+(x.barcode||'')+' '+(x.brand||'')))).slice(0,30);
-    const own=ownNames();
-    const ch=CALC.filter(c=>!own.has(norm(c.name))&&has(hayOf(c,x=>x.full+' '+x.cat))).slice(0,Math.max(0,30-hits.length));
-    bx.innerHTML=`<div class="res">${hits.map(p=>`<div class="item" data-add="${esc(p.id)}"><div class="nm"><b>${esc(p.name)}</b><small>${p.sku?esc(p.sku)+' · ':''}${stockTxt(p.id)}</small></div><b>${fmt(num(p.price))}</b></div>`).join('')}
+    const {hits,ch,lvl}=smartFind(raw);bx.dataset.lvl=lvl;
+    bx.innerHTML=`<div class="res">${lvl>1?`<small class="muted" style="display:block;padding:6px 10px">${lvl===2?"Shularni nazarda tutdingizmi?":"O'xshash tovarlar — modelini tekshirib tanlang"}</small>`:''}${hits.map(p=>`<div class="item" data-add="${esc(p.id)}"><div class="nm"><b>${esc(p.name)}</b><small>${p.sku?esc(p.sku)+' · ':''}${stockTxt(p.id)}</small></div><b>${fmt(num(p.price))}</b></div>`).join('')}
       ${ch.map(c=>`<div class="item" data-calc="${esc(c.key)}"><div class="nm"><b>${esc(c.name)}</b><small><span class="tag">Kalkulyator</span> ${esc(c.cat)}${c.price>0?'':' · narxi yozilmagan'}</small></div><b>${c.price>0?fmt(c.price):'—'}</b></div>`).join('')}
       <div class="item" data-manual="1"><div class="nm"><b>+ «${esc(raw)}» — qo'lda qo'shish</b><small>${hits.length+ch.length?"Ro'yxatda yo'q bo'lsa":'Topilmadi'} · nomi va narxini o'zingiz yozasiz</small></div></div></div>`;
     $$('[data-add]',bx).forEach(x=>x.onclick=()=>{addLine(x.dataset.add);const nq=$('#zQ');if(nq)nq.focus()});
@@ -439,10 +486,12 @@ function viewNew(pend){
     if(!t){addManual('');return}   // bo'sh qidiruvda Enter — yangi qo'lda qator
     const sel=si>=0?items[si]:null;if(sel&&sel.dataset.manual){addManual(q.value.trim());return}
     const ex=prods().find(p=>(p.barcode&&String(p.barcode).toLowerCase()===t)||(p.sku&&String(p.sku).toLowerCase()===t));const first=sel||$('#zRes [data-add], #zRes [data-calc]');let li=-1;
+    if(!ex&&!sel&&first&&+$('#zRes').dataset.lvl>1){first.classList.add('sel');return}   // taxminiy topilgani birinchi Enter bilan faqat belgilanadi, ikkinchisi bilan qo'shiladi
     if(ex){addLine(ex.id);li=F.lines.findIndex(l=>l.pid===ex.id)}else if(first&&first.dataset.add){addLine(first.dataset.add);li=F.lines.findIndex(l=>l.pid===first.dataset.add)}else if(first&&first.dataset.calc){const c=CALC.find(x=>x.key===first.dataset.calc);addCalc(first.dataset.calc);if(c)li=F.lines.findIndex(l=>!l.pid&&l.src==='calc'&&norm(l.name)===norm(c.name))}else{addManual(q.value.trim());return}   // topilmasa — shu nom bilan qo'lda qator
     if(li>=0)focusField(li,'q');else{const nq=$('#zQ');if(nq)nq.focus()}};
   // Excel kabi katak navigatsiyasi: ← → ↑ ↓, Tab / Shift+Tab, Enter — pastga (oxirida qidiruv qatori), Esc — qidiruvga; nom va jami kataklari ham tanlanadi
-  $$('[data-cell]').forEach(x=>{x.onkeydown=gridKey;x.addEventListener('focus',()=>{NAVCOL=x.dataset.cell.split(':')[1]})});
+  $$('[data-cell]').forEach(x=>{x.onkeydown=x.dataset.nm!=null?e=>{if(!nmKey(e))gridKey(e)}:gridKey;x.addEventListener('focus',()=>{NAVCOL=x.dataset.cell.split(':')[1]})});
+  nmClose();$$('[data-nm]').forEach(x=>{let nt=0;x.oninput=()=>{clearTimeout(nt);nt=setTimeout(()=>{if(document.activeElement===x)nmShow(x)},80)};x.onblur=()=>{clearTimeout(nt);setTimeout(()=>{if(NMI===x)nmClose()},150)}});
   $$('[data-nm]').forEach(x=>x.onchange=()=>{F.lines[+x.dataset.nm].name=x.value.trim().replace(/\s+/g,' ');saveDraft()});
   $$('[data-rdy]').forEach(c=>c.onchange=()=>{const i=+c.dataset.rdy;if(F.lines[i]){F.lines[i].rdy=c.checked?1:0;saveDraft();$$('[data-rdy="'+i+'"]').forEach(x=>{x.checked=c.checked});const t=c.closest('tr');if(t)t.classList.toggle('rdy',c.checked);const f=$('#zRf');if(f)f.textContent=F.lines.filter(l=>l.rdy).length+'/'+F.lines.length}});
   $$('[data-rml]').forEach(b=>b.onclick=()=>{const i=+b.dataset.rml;F.lines.splice(i,1);saveDraft();render();setTimeout(()=>{if(F.lines[i])focusField(i,'pr');else if(F.lines.length)focusField(F.lines.length-1,'pr');else{const nq=$('#zQ');if(nq)nq.focus()}},30)});
