@@ -136,6 +136,15 @@ main{max-width:720px;margin:0 auto;padding:14px 16px 120px}
 .pm input{padding-left:36px!important;padding-right:56px!important;font-size:16px}
 .pm i,.pm em{position:absolute;top:50%;transform:translateY(-50%);font-style:normal;pointer-events:none;z-index:1}
 .pm i{left:14px;font-weight:800;font-size:18px}.pm em{right:14px;color:var(--ink2);font-size:14px}
+.nz{display:flex;gap:6px;padding:6px 0 8px;align-items:stretch}
+.nz button{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:7px 6px;font-size:14px;font-weight:700;white-space:nowrap}
+.nz button small{font-weight:600;color:var(--ink2);font-size:12px}
+.nz button.due{border-color:var(--warn);background:var(--warnSoft)}
+.nz button.done{border-color:var(--ok);background:var(--okSoft);color:var(--ok)}.nz button.done small{color:var(--ok)}
+.nz button.wait{color:var(--ink2)}
+.nz button.nzh{flex:none;padding:7px 10px;font-size:13px}
+.nzt{width:100%;border-collapse:collapse}.nzt th,.nzt td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:center}.nzt th:first-child,.nzt td:first-child{text-align:left}.nzt .y{color:var(--ok);font-weight:700}
+@media (max-width:480px){.nz button{flex-direction:column;gap:0}}
 .pm .pl{color:var(--ok)}.pm .mn{color:var(--bad)}
 </style>
 </head>
@@ -351,12 +360,43 @@ function boot(){
   if(!SET)return setupScreen();if(!SELLER)return sellerScreen();
   $('#root').innerHTML=`<header><div class="hrow"><div><b>Hed buyurtma</b><small>${esc((INIT&&INIT.company)||'')}${linked()?' · Hed balans bilan bog\'langan':''}</small></div><span class="sp"></span><span id="net"></span>
      <button class="who" id="whoBtn" title="Sotuvchini almashtirish">${esc(SELLER)} ▾</button><button class="btn sm" id="cardBtn" title="Karta raqami" aria-label="Karta raqami" onclick="hzCard()">💳</button><button class="btn sm" id="refBtn" title="Yangilash — eng so'nggi versiyani yuklash" aria-label="Yangilash" onclick="this.disabled=true;this.textContent='…';(async()=>{try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.reload()})()">↻ Refresh</button><button class="btn sm" id="modeBtn" aria-label="Kunduzgi yoki tungi rejim">${document.documentElement.dataset.hbmode==='night'?'☀':'☾'}</button><button class="btn sm" id="setBtn" aria-label="Ulanish sozlamalari" title="Ulanish sozlamalari">⚙</button></div>
-   <div class="tabs"><button data-tab="new" class="tab-pri">＋ Yangi buyurtma</button><button data-tab="xar">Xarid</button><button data-tab="omb">Omborga buyurtma berish</button><button data-tab="today">Buyurtmalar ro'yxati</button></div><div id="hzCS">${cardStrip()}</div></header><main id="main"></main><div id="bar"></div>`;
+   <div class="tabs"><button data-tab="new" class="tab-pri">＋ Yangi buyurtma</button><button data-tab="xar">Xarid</button><button data-tab="omb">Omborga buyurtma berish</button><button data-tab="today">Buyurtmalar ro'yxati</button></div><div id="hzCS">${cardStrip()}</div><div id="hzNz" class="nz" role="group" aria-label="Namozlar"></div></header><main id="main"></main><div id="bar"></div>`;
   $('#modeBtn').onclick=e=>{setMode(document.documentElement.dataset.hbmode==='night'?'day':'night');e.currentTarget.textContent=document.documentElement.dataset.hbmode==='night'?'☀':'☾'};
   $('#whoBtn').onclick=sellerScreen;
   $('#setBtn').onclick=()=>{if(confirm("Ulanish sozlamalari (Google skript manzili va PIN) qayta kiritilsinmi?"))setupScreen()};
   $$('[data-tab]').forEach(b=>b.onclick=()=>{if(saving)return toast('Saqlanmoqda, biroz kuting');openTab(b.dataset.tab);render();if(tab==='today')loadToday();if(tab==='xar')loadXar()});
-  setNet(ONLINE);render()}
+  setNet(ONLINE);nzDraw();render()}
+
+/* ---------- Namoz: peshin, asr, shom o'qilganini belgilash ----------
+   Har sotuvchi uchun alohida, faqat shu qurilmada saqlanadi — serverga, hisobotga va Telegramga yuborilmaydi */
+const NZ=[['peshin','Peshin'],['asr','Asr'],['shom','Shom']];
+const NZ_OFF={'2026-12-26':['15:19','17:04'],'2026-12-27':['15:20','17:04'],'2026-12-28':['15:20','17:05'],'2026-12-29':['15:21','17:06'],'2026-12-30':['15:22','17:07'],'2026-12-31':['15:23','17:07']};   // rasmiy jadval (Toshkent); keyingi kunlar hisoblanadi
+function nzCalc(ds){const R=Math.PI/180,lat=41.31,lon=69.28,tz=5,D=Date.parse(ds+'T00:00:00Z')/864e5-10957;
+  const g=(357.529+0.98560028*D)*R,q=280.459+0.98564736*D,L=(q+1.915*Math.sin(g)+0.020*Math.sin(2*g))*R,e=(23.439-0.00000036*D)*R;
+  let RA=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L))/R/15;RA=((RA%24)+24)%24;let eq=((q%360)+360)%360/15-RA;if(eq>12)eq-=24;if(eq<-12)eq+=24;
+  const dec=Math.asin(Math.sin(e)*Math.sin(L)),ph=lat*R,noon=12+tz-lon/15-eq;
+  const T=a=>Math.acos((Math.sin(a)-Math.sin(dec)*Math.sin(ph))/(Math.cos(dec)*Math.cos(ph)))/R/15;
+  const f=h=>{h=Math.round(h*60);return String(Math.floor(h/60)).padStart(2,'0')+':'+String(h%60).padStart(2,'0')};
+  return {kirdi:f(noon+3/60),asr:f(noon+T(Math.atan(1/(2+Math.tan(Math.abs(ph-dec)))))),shom:f(noon+T(-0.833*R)+5/60)}}
+/* peshin masjidda 13:00 da, lekin vaqti ertaroq kiradi — kirgandan keyin belgilasa bo'ladi */
+const nzTimes=()=>{const d=today(),c=nzCalc(d),o=NZ_OFF[d]||[];return {peshin:'13:00',asr:o[0]||c.asr,shom:o[1]||c.shom,kirdi:c.kirdi}};
+const nzNow=()=>new Date(Date.now()+5*3600e3).toISOString().slice(11,16);
+const nzKey=()=>'hz_namoz_'+SELLER;
+const nzAll=()=>{const a=lsGet(nzKey(),{});return a&&typeof a==='object'?a:{}};
+function nzDraw(){const el=$('#hzNz');if(!el)return;const t=nzTimes(),n=nzNow(),d=nzAll()[today()]||{};
+  const h=NZ.map(([k,nm])=>{const v=d[k],c=v?'done':n>=t[k]?'due':'wait';
+    return `<button type="button" data-nz="${k}" class="${c}" aria-pressed="${!!v}" title="${v?"O'qildi — bekor qilish uchun bosing":"O'qigach bosing"}"><span>${v?'✓':'○'} ${nm}</span><small>${v?esc(v):t[k]}</small></button>`}).join('')+'<button type="button" class="nzh" id="nzH" title="Oxirgi 14 kun">Tarix</button>';
+  if(el._h===h)return;el._h=h;el.innerHTML=h;
+  $$('[data-nz]',el).forEach(b=>b.onclick=()=>nzMark(b.dataset.nz));$('#nzH').onclick=nzHist}
+function nzMark(k){const a=nzAll(),T=today(),d=a[T]||{},t=nzTimes(),nm=NZ.find(x=>x[0]===k)[1];
+  if(d[k]){if(!confirm(nm+" belgisi olib tashlansinmi?"))return;delete d[k]}
+  else{if(nzNow()<(k==='peshin'?t.kirdi:t[k]))return toast(nm+' vaqti hali kirmadi',true);d[k]=nzNow();toast(nm+" o'qildi deb belgilandi")}
+  a[T]=d;for(const x of Object.keys(a).sort().slice(0,-90))delete a[x];lsSet(nzKey(),a);nzDraw()}
+function nzHist(){const a=nzAll(),T=today(),since=Object.keys(a).sort()[0]||T,o=document.createElement('div');o.className='ov';let rows='';
+  for(let i=0;i<14;i++){const ds=shiftDay(T,-i);if(ds<since)break;const d=a[ds]||{};rows+=`<tr><td>${ds.slice(8)}.${ds.slice(5,7)}</td>${NZ.map(([k])=>`<td>${d[k]?`<span class="y">✓ ${esc(d[k])}</span>`:'<span class="muted">—</span>'}</td>`).join('')}</tr>`}
+  o.innerHTML=`<div class="sheet"><h3 style="margin:0 0 10px">Namozlar · ${esc(SELLER)}</h3><table class="nzt"><tr><th>Sana</th>${NZ.map(x=>`<th>${x[1]}</th>`).join('')}</tr>${rows}</table><button class="btn" id="nzX" style="width:100%;margin-top:12px">Yopish</button></div>`;
+  document.body.appendChild(o);o.onclick=e=>{if(e.target===o||e.target.id==='nzX')o.remove()}}
+setInterval(nzDraw,20000);
 
 /* ---------- Omborchi ombori: ko'rish va buyurtmaga qo'shish ---------- */
 const OMB_URL='https://script.google.com/macros/s/AKfycby5ve51vCnSf5ZXTTQ8n3rqzTJPLj3afI1Bn-qYdq_SiX1O8zJzKBJq47ZOVRkYl7VH/exec';   // Omborchi serveri (ochiq, faqat o'qish)
