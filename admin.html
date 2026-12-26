@@ -142,7 +142,15 @@ function vKassa(){
     h+=`<div class="card"><h2>Kunlar bo'yicha</h2><p class="muted" style="margin:-6px 0 8px">Kunni bossangiz, shu kunning kassasi ochiladi.</p>${D.length?table(['Kun','Soni','Jami savdo','Naqd savdo','Qarzga',...KK.map(k=>k[1])],
       D.map(([d,l])=>{const x=jam(l);return `<tr class="go" data-day="${d}" tabindex="0"><td><b>${dmy(d)}</b></td><td>${x.n}</td><td>${usd(x.all)}</td><td>${usd(x.cash)}</td><td>${usd(x.debt)}</td>${kCells(x)}</tr>`}).join(''),
       `<td>JAMI</td><td><small>Soni</small>${j.n}</td><td><small>Jami savdo</small>${usd(j.all)}</td><td><small>Naqd savdo</small>${usd(j.cash)}</td><td><small>Qarzga</small>${usd(j.debt)}</td>${kFoot(j)}`):'<p class="muted">Bu davrda buyurtma yo\'q.</p>'}</div>`}
+  if(ROLE==='admin')h+=vXarid(one);
   return h}
+const xarid=()=>(INFO.xarid||[]).filter(x=>x.status!=='cancelled');
+const xTol=x=>x.pay==='debt'?'qarzga':KK.filter(([k])=>num((x.paid||{})[k])).map(([k,n,f])=>n+': '+f(num(x.paid[k]))).join('<br>');
+const xNo=x=>'№ '+String(x.no||'').replace(/^X-\d+-/,'');
+function vXarid(one){   // ta'minotchilardan olingan tovarlar
+  const X=xarid().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)),s=f=>X.filter(f).reduce((a,x)=>a+num(x.total),0);if(!X.length)return '';
+  return `<div class="card"><h2>Xaridlar</h2>${table(['Xarid','Kimdan','Tovarlar',"To'lov",'Summa'],X.map(x=>`<tr><td><b>${esc(xNo(x))}</b> · ${one?'':dmy(x.date).slice(0,5)+' '}${esc(x.time)} · ${esc(x.seller)}</td><td class="l"><b>${esc(x.client)}</b></td><td class="l" style="white-space:normal;min-width:200px">${x.lines.map(l=>esc(l.name)+' × '+num(l.qty)+' · '+usd(num(l.price))).join('<br>')}</td><td class="l">${xTol(x)}</td><td>${usd(num(x.total))}</td></tr>`).join(''),
+    `<td>JAMI</td><td></td><td class="l"><small>Naqd</small>${usd(s(x=>x.pay!=='debt'))}</td><td class="l"><small>Qarzga</small>${usd(s(x=>x.pay==='debt'))}</td><td><small>Jami</small>${usd(s(()=>true))}</td>`,4)}</div>`}
 function qarzSot(Z,j){   // qarzga sotuvlar: kimga, nima, qancha
   return `<div class="card"><h2>Qarz sotuvlar</h2>${Z.length?table(['Buyurtma','Mijoz','Tovarlar','Sotuv narxi'],
     Z.slice().sort((a,b)=>String(a.time).localeCompare(b.time)).map(o=>`<tr><td><b>${esc(no(o))}</b> · ${esc(o.time)} · ${esc(o.seller)}</td><td class="l"><b>${esc(o.client||'—')}</b></td><td class="l" style="white-space:normal;min-width:200px">${(o.lines||[]).map(l=>esc(l.name)+' × '+num(l.qty)).join('<br>')}</td><td>${usd(num(o.total))}</td></tr>`).join(''),
@@ -166,7 +174,7 @@ const vGoods=()=>`<div class="card"><h2>Eng ko'p sotilgan tovarlar</h2><div clas
    Qarz yozuvlari hamma davr uchun keladi (qoldiq to'g'ri chiqishi uchun), xarajat — tanlangan davr uchun. */
 const fmtP=(p,v)=>(p==='usd'||p==='visa'?usd:som)(v),pulN=p=>(KK.find(k=>k[0]===p)||[])[1]||p;
 const yoz=()=>INFO.yoz||[],inR=y=>y.date>=FROM&&y.date<=TO,xar=()=>yoz().filter(y=>y.tur==='x'&&inR(y)),qrz=s=>yoz().filter(y=>y.tur===s||y.tur===s+'q');
-const AMAL={b:'Berdim',bq:'Menga qaytardi',o:'Oldim',oq:'Men qaytardim',u:'Uydan keldi'},SIDE={qberdim:'b',qoldim:'o'};
+const AMAL={b:'Berdim',bq:'Menga qaytardi',o:'Oldim',oq:'Men qaytardim',u:'Uydan keldi',t:'Tovar xaridi'},SIDE={qberdim:'b',qoldim:'o'};
 const jamP=L=>{const r={usd:0,uzs:0,humo:0,visa:0};for(const y of L)r[y.pul]+=y.summa;return r};
 const nk=s=>String(s).toLowerCase().replace(/[ʻʼ‘’`]/g,"'").replace(/\s+/g,' ').trim();
 const yangidan=(a,b)=>(b.date+b.time).localeCompare(a.date+a.time);
@@ -187,7 +195,7 @@ function form(f,q){   // q: '' — xarajat, 'b' — qarz berdim, 'o' — qarz ol
    <label class="field"><span>Izoh (shart emas)</span><input id="yi" maxlength="200" autocomplete="off" value="${esc(f.izoh)}"></label><datalist id="yl">${N.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
    <div class="fa"><label style="display:flex;gap:8px;align-items:center;flex:1 1 200px"><input type="checkbox" id="yk" ${f.kassa?'checked':''}> Do'kon kassasidan${q?' (yoki kassaga)':''}</label><b id="yv">${v?fmtP(f.pul,v):''}</b>
    ${f.edit?'<button type="button" class="btn" id="yx">Bekor qilish</button>':''}<button class="btn pri" id="yb" ${SAVING?'disabled':''}>${SAVING?'Saqlanmoqda…':'Saqlash'}</button></div><p class="err" id="ym" role="alert" style="margin:8px 0 0"></p></form>`}
-const amal=y=>`<td><button class="ic" data-ed="${esc(y.id)}" aria-label="O'zgartirish: ${esc(y.nom)}" title="O'zgartirish">✎</button><button class="ic" data-del="${esc(y.id)}" aria-label="O'chirish: ${esc(y.nom)}" title="O'chirish">✕</button></td>`;
+const amal=y=>y.xarid?'<td></td>':`<td><button class="ic" data-ed="${esc(y.id)}" aria-label="O'zgartirish: ${esc(y.nom)}" title="O'zgartirish">✎</button><button class="ic" data-del="${esc(y.id)}" aria-label="O'chirish: ${esc(y.nom)}" title="O'chirish">✕</button></td>`;
 const izoh=y=>[y.izoh&&esc(y.izoh),y.kassa?'':'kassadan emas'].filter(Boolean).join(' · ');
 function vXar(){
   if(!INFO.yoz)return eski();
@@ -208,11 +216,11 @@ function vQarz(s){
 function kassaNet(j){
   const X=xar().filter(y=>y.kassa),Q=yoz().filter(y=>AMAL[y.tur]&&y.kassa&&inR(y));if(!X.length&&!Q.length)return '';
   const x=jamP(X),J=Object.fromEntries(Object.keys(AMAL).map(t=>[t,jamP(Q.filter(y=>y.tur===t))])),bor=t=>Q.some(y=>y.tur===t),r=(n,f)=>`<tr><td>${n}</td>${KK.map(([k,,u])=>{const v=f(k);return `<td>${Math.abs(v)>0.004?u(v):''}</td>`}).join('')}</tr>`;
-  return `<div class="card"><h2>Xarajat va qarzdan keyin</h2>${table(['',...KK.map(k=>k[1])],r('Olingan pullar',k=>j[k])+(X.length?r('Xarajat',k=>-x[k]):'')+(bor('u')?r('Uydan keldi',k=>J.u[k]):'')+(bor('b')?r('Qarz berdim',k=>-J.b[k]):'')+(bor('bq')?r('Menga qaytarildi',k=>J.bq[k]):'')+(bor('o')?r('Qarz oldim',k=>J.o[k]):'')+(bor('oq')?r('Men qaytardim',k=>-J.oq[k]):''),
-    `<td>QOLISHI KERAK</td>${KK.map(([k,n,u])=>`<td><small>${n}</small>${u(j[k]-x[k]+J.u[k]-J.b[k]+J.bq[k]+J.o[k]-J.oq[k])}</td>`).join('')}`)}</div>`}
+  return `<div class="card"><h2>Xarajat, qarz va xariddan keyin</h2>${table(['',...KK.map(k=>k[1])],r('Olingan pullar',k=>j[k])+(X.length?r('Xarajat',k=>-x[k]):'')+(bor('u')?r('Uydan keldi',k=>J.u[k]):'')+(bor('b')?r('Qarz berdim',k=>-J.b[k]):'')+(bor('bq')?r('Menga qaytarildi',k=>J.bq[k]):'')+(bor('o')?r('Qarz oldim',k=>J.o[k]):'')+(bor('oq')?r('Men qaytardim',k=>-J.oq[k]):'')+(bor('t')?r('Tovar xaridi',k=>-J.t[k]):''),
+    `<td>QOLISHI KERAK</td>${KK.map(([k,n,u])=>`<td><small>${n}</small>${u(j[k]-x[k]+J.u[k]-J.b[k]+J.bq[k]+J.o[k]-J.oq[k]-J.t[k])}</td>`).join('')}`)}</div>`}
 /* ---------- kassani yopish: bitta kunning hamma puli bir joyda ----------
    tur 'u' — uydan kelgan pul, 'n' — kun oxirida sanalgan naqd (kuniga har pul turidan bittadan) */
-const BEL={x:-1,b:-1,bq:1,o:1,oq:-1,u:1};
+const BEL={x:-1,b:-1,bq:1,o:1,oq:-1,u:1,t:-1};   // t — naqdga olingan tovar (sotuvchilar oynasidagi «Xarid» dan o'zi keladi)
 let FN={d:'',usd:null,uzs:null},FU={summa:'',pul:'usd',izoh:'',id:''};
 const bel=y=>(BEL[y.tur]<0?'−':'+')+fmtP(y.pul,y.summa);
 const qaytimD=o=>{const m=/(?:^| · )\+([^·]*) -\d+ so'm$/.exec(o.note||''),d=m&&/([\d.,]+)\s*\$/.exec(m[1]);return d?num(d[1].replace(',','.')):0};
@@ -220,7 +228,7 @@ function yopData(){
   const L=act(),j=jam(L),D=yoz().filter(y=>inR(y)&&y.kassa&&BEL[y.tur]),san=k=>(yoz().find(y=>y.tur==='n'&&y.pul===k&&inR(y))||{}).summa;
   const savdo={usd:j.usd,uzs:j.uzs+j.back,humo:j.humo,visa:j.visa},net={usd:j.usd,uzs:j.uzs,humo:j.humo,visa:j.visa};for(const y of D)net[y.pul]+=BEL[y.tur]*y.summa;
   const vaqt=(a,b)=>String(a.time).localeCompare(b.time);
-  return {j,savdo,net,san,U:D.filter(y=>y.tur==='u').sort(vaqt),Q:D.filter(y=>/^[bo]/.test(y.tur)).sort(vaqt),X:D.filter(y=>y.tur==='x').sort(vaqt),B:L.filter(o=>backOf(o)>0).sort(vaqt)}}
+  return {j,savdo,net,san,U:D.filter(y=>y.tur==='u').sort(vaqt),Q:D.filter(y=>/^[bo]/.test(y.tur)).sort(vaqt),X:D.filter(y=>y.tur==='x').sort(vaqt),T:D.filter(y=>y.tur==='t').sort(vaqt),B:L.filter(o=>backOf(o)>0).sort(vaqt)}}
 const sanVal=(d,k)=>{if(FN.d!==FROM)FN={d:FROM,usd:null,uzs:null};const s=d.san(k);return FN[k]!=null?FN[k]:s==null?'':String(s)};
 const sanNum=(d,k)=>{const t=sanVal(d,k).trim();return t===''?null:t==='0'?0:sumOf(t,k)||NaN};
 const farq=(d,k)=>{const n=sanNum(d,k),f=k==='usd'?usd:som;if(n==null)return '';if(isNaN(n))return `<span class="minus">Summa xato</span>`;const v=n-d.net[k];
@@ -236,7 +244,7 @@ function vYop(){
   if(FROM!==TO)return '<div class="card"><p class="muted" style="margin:0">Kassa bitta kun bo\'yicha yopiladi. Tepadan "Bugun", "Kecha" yoki kalendardan bitta kunni tanlang.</p></div>';
   const d=yopData(),bosh='<p class="muted" style="margin:0">Yozuv yo\'q.</p>',k4=r=>KK.map(([k,,f])=>`<td>${Math.abs(r[k])>0.004?f(r[k]):''}</td>`).join('');
   const jm=T=>{const r={usd:0,uzs:0,humo:0,visa:0};for(const y of T)r[y.pul]+=BEL[y.tur]*y.summa;return r},row=(n,r)=>`<tr><td>${n}</td>${k4(r)}</tr>`;
-  const list=(T,h)=>T.length?table([h,'Summa','Izoh'],T.map(y=>`<tr><td><b>${esc(y.nom)}</b>${y.tur==='x'||y.tur==='u'?'':` <span class="muted">${AMAL[y.tur]}</span>`}</td><td>${bel(y)}${y.pul==='humo'||y.pul==='visa'?' (karta)':''}</td><td class="l w">${esc(y.izoh)}</td></tr>`).join('')):bosh;
+  const list=(T,h)=>T.length?table([h,'Summa','Izoh'],T.map(y=>`<tr><td><b>${esc(y.nom)}</b>${y.tur==='x'||y.tur==='u'||y.tur==='t'?'':` <span class="muted">${AMAL[y.tur]}</span>`}</td><td>${bel(y)}${y.pul==='humo'||y.pul==='visa'?' (karta)':''}</td><td class="l w">${esc(y.izoh)}</td></tr>`).join('')):bosh;
   const kir=(k,n,f)=>`<label class="field"><span>${n}</span><input id="n${k}" inputmode="decimal" maxlength="20" autocomplete="off" placeholder="0" value="${esc(sanVal(d,k))}"><small class="muted">Qolishi kerak: <b>${f(d.net[k])}</b></small><b id="f${k}">${farq(d,k)}</b></label>`;
   return `<div class="card"><h2>Kassa hisobi</h2><form id="nf"><div class="boxes" style="grid-template-columns:1fr 1fr">${kir('usd','Kassadagi naqd $',usd)}${kir('uzs',"Kassadagi naqd so'm",som)}</div>
     <div id="xl" class="xl" role="status">${xulosa(d)}</div>
@@ -246,8 +254,9 @@ function vYop(){
     <form id="uf" class="fg" style="margin-top:8px;align-items:end"><label class="field"><span>Izoh (shart emas)</span><input id="ui" maxlength="200" autocomplete="off" value="${esc(FU.izoh)}"></label><label class="field"><span>Summa</span><input id="us" inputmode="decimal" maxlength="20" autocomplete="off" placeholder="0" value="${esc(FU.summa)}"></label><label class="field"><span>Pul turi</span><select id="up"><option value="usd">Naqd $</option><option value="uzs" ${FU.pul==='uzs'?'selected':''}>Naqd so'm</option></select></label><button class="btn" id="ub">Qo'shish</button></form><p class="err" id="um" role="alert" style="margin:6px 0 0"></p></div>
    <div class="card"><h2>3. Kimdan / kimga</h2>${list(d.Q,'Kim')}</div>
    <div class="card"><h2>4. Xarajat</h2>${list(d.X,'Nimaga')}</div>
-   <div class="card"><h2>5. Qaytim</h2>${d.B.length?table(['Buyurtma','Olingan $','Qaytim $',"Berilgan so'm"],d.B.map(o=>`<tr><td><b>${esc(no(o))}</b> · ${esc(o.seller)}</td><td>${usd(pul(o).usd+pul(o).visa)}</td><td>${qaytimD(o)?usd(qaytimD(o)):''}</td><td>−${som(backOf(o))}</td></tr>`).join('')):bosh}</div>
-   <div class="card"><h2>6. Naqd pul</h2>${table(['',...KK.map(k=>k[1])],row('Savdo puli',d.savdo)+(d.U.length?row('Uydan keldi',jm(d.U)):'')+(d.Q.length?row('Kimdan / kimga',jm(d.Q)):'')+(d.X.length?row('Xarajat',jm(d.X)):'')+(d.j.back?row('Qaytim',{usd:0,uzs:-d.j.back,humo:0,visa:0}):''),
+   <div class="card"><h2>5. Tovar xaridi</h2>${list(d.T,'Kimdan')}</div>
+   <div class="card"><h2>6. Qaytim</h2>${d.B.length?table(['Buyurtma','Olingan $','Qaytim $',"Berilgan so'm"],d.B.map(o=>`<tr><td><b>${esc(no(o))}</b> · ${esc(o.seller)}</td><td>${usd(pul(o).usd+pul(o).visa)}</td><td>${qaytimD(o)?usd(qaytimD(o)):''}</td><td>−${som(backOf(o))}</td></tr>`).join('')):bosh}</div>
+   <div class="card"><h2>7. Naqd pul</h2>${table(['',...KK.map(k=>k[1])],row('Savdo puli',d.savdo)+(d.U.length?row('Uydan keldi',jm(d.U)):'')+(d.Q.length?row('Kimdan / kimga',jm(d.Q)):'')+(d.X.length?row('Xarajat',jm(d.X)):'')+(d.T.length?row('Tovar xaridi',jm(d.T)):'')+(d.j.back?row('Qaytim',{usd:0,uzs:-d.j.back,humo:0,visa:0}):''),
      `<td>QOLISHI KERAK</td>${KK.map(([k,n,f])=>`<td><small>${n}</small>${f(d.net[k])}</td>`).join('')}`)}
 </div>`}
 function yopBind(){
@@ -270,6 +279,8 @@ function yopBind(){
     try{for(const [k,v] of A)await yozish({id:'ysan'+kun.replace(/-/g,'')+k,date:kun,tur:'n',nom:'Sanalgan naqd',pul:k,summa:v});if(A.length)FN.usd=FN.uzs=null;await api('adm_tg',{date:kun})}catch(e){x=e.message}
     SAVING=false;if(!ROLE)return;render();x?m('Telegramga yuborilmadi: '+x):alertBar('Telegramga yuborildi')};
   $('#ntg').onclick=()=>tg(true);$('#np').onclick=()=>{chop(d);window.print();tg(true)};$('#np2').onclick=()=>{chop(d,true);window.print();tg(false)}}
+function xChop(){const X=xarid().sort((a,b)=>String(a.time).localeCompare(b.time));if(!X.length)return '';let i=0;
+  return `<h2>XARID (olingan tovarlar)</h2><table>${[6,34,9,13,14,24].map(x=>`<col style="width:${x}%">`).join('')}<tr><th>№</th><th>Nomi</th><th>soni</th><th>narxi</th><th>summa</th><th>Kimdan / to'lov</th></tr>${X.map(x=>x.lines.map((l,j)=>`<tr${j?'':' class="bosh"'}><td>${++i}</td><td class="l">${esc(l.name)}</td><td>${num(l.qty)}</td><td class="r">${usd(num(l.price))}</td><td class="r">${usd(num(l.sum))}</td>${j?'':`<td class="l" rowspan="${x.lines.length}"><b>${esc(x.client)}</b><br>${xTol(x)}<br><small>jami ${usd(num(x.total))}</small></td>`}</tr>`).join('')).join('')}</table><div style="font-weight:700;margin-top:1mm">Jami xarid: ${usd(X.reduce((a,x)=>a+num(x.total),0))}</div>`}
 function chop(d,yoq){   // bitta hujjat: kunlik RASXOD + kassa yopish varag'i. yoq — kassa sanalmagan
   let p=$('#pr');if(!p){p=document.createElement('div');p.id='pr';document.body.appendChild(p)}
   const T=(w,h,rows,min=0)=>{rows=rows.slice();while(rows.length<min)rows.push(w.map(()=>''));return `<table>${w.map(x=>`<col style="width:${x}%">`).join('')}${h?`<tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>`:''}${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>`},w3=[32,33,35];
@@ -282,11 +293,12 @@ function chop(d,yoq){   // bitta hujjat: kunlik RASXOD + kassa yopish varag'i. y
   p.innerHTML=`<div class="rx">${yoq?'<div class="belgi">KASSA TEKSHIRILMADI</div>':''}<div class="tepa"><b>${dmy(FROM).replace(/\./g,'/')}</b><b class="nom">RASXOD</b><b>1$ × __________</b></div>
    <table>${[6,31,9,16,13,25].map(x=>`<col style="width:${x}%">`).join('')}<thead><tr><th>№</th><th>Nomi</th><th>soni</th><th>summa</th><th>soat</th><th>To'lov / Qarz (kimga)</th></tr></thead><tbody>${rx||'<tr><td colspan="6">Sotuv yo\'q</td></tr>'}</tbody></table>
    ${C.length?`<h2>KASSA (naqd sotuvlar)</h2>${T([30,13,13,16,16,12],['Buyurtma','Sotuv narxi','Naqd $',"Naqd so'm","Karta so'm (Humo)",'Karta $ (Visa)'],[...C.map(o=>{const k=pul(o);return [(bad(o)?'(!) ':'')+esc(no(o))+' · '+esc(o.time)+' · '+esc(o.seller),usd(num(o.total)),...KK.map(([x,,f])=>Math.abs(k[x])>0.004?f(k[x]):'')]}),['<b>JAMI</b>',`<b>${usd(d.j.cash)}</b>`,...KK.map(([x,,f])=>`<b>${f(d.j[x])}</b>`)]])}${B.length?`<div style="font-weight:700;margin-top:1mm">(!) Tekshiring: ${B.map(o=>esc(no(o))).join(', ')} — olingan pul narxga to'g'ri kelmayapti</div>`:''}`:''}
-   <table class="jami"><tr><td class="l">Buyurtmalar:</td><td class="r"><b>${d.j.n}</b></td></tr><tr><td class="l">Naqd savdo:</td><td class="r"><b>${usd(d.j.cash)}</b></td></tr>${tur}<tr><td class="l">Qarzga:</td><td class="r"><b>${usd(d.j.debt)}</b></td></tr><tr><td class="l">Jami:</td><td class="r"><b>${usd(d.j.all)}</b></td></tr></table></div>
+   <table class="jami"><tr><td class="l">Buyurtmalar:</td><td class="r"><b>${d.j.n}</b></td></tr><tr><td class="l">Naqd savdo:</td><td class="r"><b>${usd(d.j.cash)}</b></td></tr>${tur}<tr><td class="l">Qarzga:</td><td class="r"><b>${usd(d.j.debt)}</b></td></tr><tr><td class="l">Jami:</td><td class="r"><b>${usd(d.j.all)}</b></td></tr></table>${xChop()}</div>
    <div class="kv"><div class="tepa"><b>${dmy(FROM).replace(/\./g,'/')}</b><b class="nom">KASSANI YOPISH</b><b>${yoq||!san?'Tekshirilmadi':''}</b></div>${san?`<div class="belgi">${xulosa(d)}</div>`:yoq?'<div class="belgi">KASSA TEKSHIRILMADI</div>':''}
    <h2>Savdo puli</h2>${T([25,25,25,25],KK.map(k=>k[1]),[KK.map(([k,,f])=>f(d.savdo[k]))])}
    <h2>Oldi-berdi</h2>${T(w3,['Kimdan/kimga','Summa','Izoh'],[...d.U,...d.Q].map(y=>[esc(y.nom),bel(y),[y.tur==='u'?'':AMAL[y.tur],esc(y.izoh)].filter(Boolean).join(' · ')]),5)}
    <h2>Xarajat</h2>${T(w3,['Nimaga','Summa','Izoh'],d.X.map(y=>[esc(y.nom),bel(y),esc(y.izoh)]),5)}
+   ${d.T.length?`<h2>Tovar xaridi</h2>${T(w3,['Kimdan','Summa','Izoh'],d.T.map(y=>[esc(y.nom),bel(y),esc(y.izoh)]))}`:''}
    <h2>Qaytim</h2>${T([34,22,22,22],['Buyurtma','Olingan $','Qaytim $',"Berilgan so'm"],d.B.map(o=>[esc(no(o))+' · '+esc(o.seller),usd(pul(o).usd+pul(o).visa),qaytimD(o)?usd(qaytimD(o)):'','−'+som(backOf(o))]),3)}
    <h2>Naqd pul</h2>${T([16,28,28,28],['','Qolishi kerak','Sanalgan','Farqi'],[['$',usd(d.net.usd),...n('usd')],["so'm",som(d.net.uzs),...n('uzs')]])}</div>`}
 function yozBind(){
