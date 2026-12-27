@@ -330,22 +330,48 @@ function calH(){const [y,m]=CM.split('-').map(Number),n=new Date(Date.UTC(y,m,0)
   return `<div class="card"><div class="calh"><button class="btn" id="cp" aria-label="Oldingi oy">◀</button><b>${OY[m-1]} ${y}</b><button class="btn" id="cn" aria-label="Keyingi oy" ${CM>=t.slice(0,7)?'disabled':''}>▶</button></div>
    <div class="cal">${['Du','Se','Ch','Pa','Ju','Sh','Ya'].map(x=>`<span>${x}</span>`).join('')}${'<span></span>'.repeat(f)}${Array.from({length:n},(_,i)=>{const d=CM+'-'+String(i+1).padStart(2,'0');return `<button data-d="${d}" class="${PICK?(d===PICK?'on':''):(d>=FROM&&d<=TO?'on':'')}" ${d>t?'disabled':''}>${i+1}</button>`}).join('')}</div>
    <p class="muted" style="margin:8px 0 0">${ROLE!=='admin'?'Kunni tanlang.':PICK?`Boshlanishi ${dmy(PICK)}. Endi oxirgi kunni bosing (bir kun bo'lsa, o'shani yana bosing).`:'Birinchi kunni, keyin oxirgi kunni bosing.'}</p></div>`}
+/* ---------- Namoz: sotuvchilar belgilagan vaqtlar ---------- */
+const NZ=[['peshin','Peshin'],['asr','Asr'],['shom','Shom']];
+const NZ_OFF={'2026-12-26':['15:19','17:04'],'2026-12-27':['15:20','17:04'],'2026-12-28':['15:20','17:05'],'2026-12-29':['15:21','17:06'],'2026-12-30':['15:22','17:07'],'2026-12-31':['15:23','17:07']};   // rasmiy jadval (Toshkent); keyingi kunlar hisoblanadi
+function nzCalc(ds){const R=Math.PI/180,lat=41.31,lon=69.28,tz=5,D=Date.parse(ds+'T00:00:00Z')/864e5-10957;
+  const g=(357.529+0.98560028*D)*R,q=280.459+0.98564736*D,L=(q+1.915*Math.sin(g)+0.020*Math.sin(2*g))*R,e=(23.439-0.00000036*D)*R;
+  let RA=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L))/R/15;RA=((RA%24)+24)%24;let eq=((q%360)+360)%360/15-RA;if(eq>12)eq-=24;if(eq<-12)eq+=24;
+  const dec=Math.asin(Math.sin(e)*Math.sin(L)),ph=lat*R,noon=12+tz-lon/15-eq;
+  const T=a=>Math.acos((Math.sin(a)-Math.sin(dec)*Math.sin(ph))/(Math.cos(dec)*Math.cos(ph)))/R/15;
+  const f=h=>{h=Math.round(h*60);return String(Math.floor(h/60)).padStart(2,'0')+':'+String(h%60).padStart(2,'0')};
+  return {kirdi:f(noon+3/60),asr:f(noon+T(Math.atan(1/(2+Math.tan(Math.abs(ph-dec)))))),shom:f(noon+T(-0.833*R)+5/60)}}
+let NZD=null,NZE='',NZS=0;
+async function nzLoad(){const s=++NZS,k=FROM+TO;if(NZD&&NZD.k!==k)NZD=null;NZE='';
+  try{const r=await api('adm_namoz',{from:FROM,to:TO});if(s!==NZS)return;NZD={...r,k}}catch(e){if(s!==NZS)return;NZE=e.message}
+  if(ROLE&&TAB==='namoz')render()}
+setInterval(()=>{if(ROLE==='admin'&&TAB==='namoz'&&!document.hidden&&!BUSY&&!CAL)nzLoad()},60000);
+function vNamoz(){
+  if(NZE)return `<div class="card err">${esc(NZE)}</div>`;if(!NZD||NZD.k!==FROM+TO)return '<p class="muted">Yuklanmoqda…</p>';
+  const T=today(),now=new Date(Date.now()+5*3600e3).toISOString().slice(11,16),key=x=>String(x||'').trim().replace(/\s+/g,' ').toLowerCase(),S=new Map();
+  for(const n of [...NZD.sellers,...NZD.belgilar.map(b=>b.seller),...act().map(o=>o.seller)])if(key(n)&&!S.has(key(n)))S.set(key(n),n);
+  const M=new Map(NZD.belgilar.map(b=>[b.date+'|'+key(b.seller),b])),kirdi=(d,k)=>{if(d!==T)return d<T;const c=nzCalc(d),o=NZ_OFF[d]||[];return now>=(k==='peshin'?'13:00':k==='asr'?o[0]||c.asr:o[1]||c.shom)};
+  const eng=TO>T?T:TO,bosh=NZD.boshi||T,days=[];for(let d=eng;d>=FROM&&d>=bosh;d=shift(d,-1))days.push(d);
+  if(!days.length)return '<div class="card"><h2>Namozlar</h2><p class="muted">Bu davrda namoz belgilanmagan.</p></div>';
+  const kat=(d,n)=>NZ.map(([k])=>{const v=(M.get(d+'|'+n)||{})[k];return `<td>${v?`<span class="plus">✓ ${esc(v)}</span>`:kirdi(d,k)?'<span class="minus">Belgilanmagan</span>':'<span class="muted">Vaqti kirmagan</span>'}</td>`}).join('');
+  const soni=(d,n)=>NZ.filter(([k])=>(M.get(d+'|'+n)||{})[k]).length;let h='';
+  if(days.length>1)h+=`<div class="card"><h2>Jami</h2>${table(['Sotuvchi',...NZ.map(x=>x[1]),'Jami'],[...S].map(([n,nom])=>{let a=0,b=0;const c=NZ.map(([k])=>{const x=days.filter(d=>(M.get(d+'|'+n)||{})[k]).length,y=days.filter(d=>kirdi(d,k)||(M.get(d+'|'+n)||{})[k]).length;a+=x;b+=y;return `<td>${x} / ${y}</td>`}).join('');return `<tr><td><b>${esc(nom)}</b></td>${c}<td><b>${a} / ${b}</b></td></tr>`}).join(''))}</div>`;
+  return h+days.map((d,i)=>`<div class="card"><h2>Namozlar · ${d===T?'bugun, ':''}${dmy(d)}</h2>${i?'':`<p class="muted" style="margin:-6px 0 8px">Sotuvchi o'zi belgilagan vaqt. «Belgilanmagan» — vaqti kirgan, lekin hali belgi yo'q.</p>`}${table(['Sotuvchi',...NZ.map(x=>x[1]),"O'qildi"],[...S].map(([n,nom])=>`<tr><td><b>${esc(nom)}</b></td>${kat(d,n)}<td>${soni(d,n)} / 3</td></tr>`).join(''))}</div>`).join('')}
 const setR=(a,b)=>{FROM=a;TO=b;CAL=false;PICK='';OPEN='';load()};
 
 function render(){
   if(!ROLE)return login();
-  const P=presets(),tabs=[['kassa','Kassa va savdo'],['yopish','Kassani yopish'],['xarajat','Xarajatlar'],['qberdim','Qarz berdim'],['qoldim','Qarz oldim'],['sellers','Sotuvchilar'],['goods','Tovarlar']];
+  const P=presets(),tabs=[['kassa','Kassa va savdo'],['yopish','Kassani yopish'],['xarajat','Xarajatlar'],['qberdim','Qarz berdim'],['qoldim','Qarz oldim'],['sellers','Sotuvchilar'],['goods','Tovarlar'],['namoz','Namoz']];
   $('#root').innerHTML=`<header><div class="wrap top"><h1>Hed buyurtma — ${ROLE==='admin'?'admin panel':'kassa'}<small>${esc(INFO.company||'')}${AT?' · yangilandi '+AT:''}</small></h1>
     <button class="btn" id="rf" ${BUSY?'disabled':''}>${BUSY?'Yuklanmoqda…':'↻ Yangilash'}</button>${ROLE==='admin'?'<button class="btn" id="ps">PIN</button>':''}<button class="btn" id="md" aria-label="Kunduzgi yoki tungi rejim">☾</button><button class="btn" id="ex">Chiqish</button></div></header>
    <main class="wrap"><div class="seg">${P.map((p,i)=>`<button data-p="${i}" class="${p[1]===FROM&&p[2]===TO?'on':''}">${p[0]}</button>`).join('')}<button id="cb" class="${CAL?'on':''}">Kalendar</button></div>
    ${CAL?calH():''}<p style="margin:0 0 10px"><b>${FROM===TO?dmy(FROM):dmy(FROM)+' — '+dmy(TO)}</b></p>
    ${ROLE==='admin'?`<div class="seg">${tabs.map(([k,n])=>`<button data-t="${k}" class="${TAB===k?'on':''}">${n}</button>`).join('')}</div>`:''}
-   ${ERR?`<div class="card err">${esc(ERR)}</div>`:''}<div id="v" style="${BUSY?'opacity:.45':''}">${BUSY&&!AT?'<p class="muted">Yuklanmoqda…</p>':TAB==='yopish'?vYop():TAB==='xarajat'?vXar():SIDE[TAB]?vQarz(SIDE[TAB]):TAB==='sellers'?vSellers():TAB==='goods'?vGoods():vKassa()}</div></main>`;
+   ${ERR?`<div class="card err">${esc(ERR)}</div>`:''}<div id="v" style="${BUSY?'opacity:.45':''}">${BUSY&&!AT?'<p class="muted">Yuklanmoqda…</p>':TAB==='yopish'?vYop():TAB==='xarajat'?vXar():SIDE[TAB]?vQarz(SIDE[TAB]):TAB==='sellers'?vSellers():TAB==='goods'?vGoods():TAB==='namoz'?vNamoz():vKassa()}</div></main>`;
   $('#rf').onclick=()=>load();$('#ex').onclick=()=>{PIN='';ROLE='';ORD=[];AT='';ss(sessionStorage,'hza_pin','');ss(localStorage,'hza_pin','');FX=YANGI();FQ={b:YANGI(),o:YANGI()};login()};
   $('#md').onclick=()=>mode(document.documentElement.dataset.hbmode==='night'?'day':'night');if($('#ps'))$('#ps').onclick=pins;
   $$('[data-p]').forEach(b=>b.onclick=()=>setR(P[b.dataset.p][1],P[b.dataset.p][2]));
   $('#cb').onclick=()=>{CAL=!CAL;PICK='';CM=TO.slice(0,7);render()};
-  $$('[data-t]').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;OPEN='';WHO='';render()});
+  $$('[data-t]').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;OPEN='';WHO='';render();if(TAB==='namoz')nzLoad()});
   if(CAL){const mv=k=>{const [y,m]=CM.split('-').map(Number);CM=new Date(Date.UTC(y,m-1+k,1)).toISOString().slice(0,7);render()};$('#cp').onclick=()=>mv(-1);$('#cn').onclick=()=>mv(1);
     $$('[data-d]').forEach(b=>b.onclick=()=>{const d=b.dataset.d;if(ROLE!=='admin')return setR(d,d);if(!PICK){PICK=d;return render()}d<PICK?setR(d,PICK):setR(PICK,d)})}
   const key=(e,f)=>{e.onclick=f;e.onkeydown=x=>{if(x.key==='Enter'||x.key===' '){x.preventDefault();f()}}};
@@ -359,7 +385,7 @@ async function load(){const s=++SEQ;BUSY=true;ERR='';if(ROLE)render();
   try{const r=await api('adm_data',{from:FROM,to:TO});if(s!==SEQ)return;ROLE=r.role;INFO=r;ORD=r.orders||[];AT=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tashkent'});if(ROLE!=='admin')TAB='kassa'}
   catch(e){if(s!==SEQ)return;if(e.auth){BUSY=false;PIN='';ROLE='';ORD=[];AT='';ss(sessionStorage,'hza_pin','');ss(localStorage,'hza_pin','');login(e.message);return}
     ERR=e.message;ORD=[];if(!ROLE){BUSY=false;return login(e.message)}}
-  BUSY=false;render()}
+  BUSY=false;render();if(TAB==='namoz')nzLoad()}
 
 /* ---------- kirish va PIN ---------- */
 const pf=(id,t,ac)=>`<label class="field"><span>${t}</span><input type="password" id="${id}" autocomplete="${ac}" maxlength="40"></label>`;
