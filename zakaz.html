@@ -136,7 +136,7 @@ main{max-width:720px;margin:0 auto;padding:14px 16px 120px}
 .pm input{padding-left:36px!important;padding-right:56px!important;font-size:16px}
 .pm i,.pm em{position:absolute;top:50%;transform:translateY(-50%);font-style:normal;pointer-events:none;z-index:1}
 .pm i{left:14px;font-weight:800;font-size:18px}.pm em{right:14px;color:var(--ink2);font-size:14px}
-.nz{display:flex;gap:6px;padding:6px 0 8px;align-items:stretch}
+.nz{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 8px;align-items:stretch}.nz .nzi{flex-basis:100%;font-size:11px;line-height:1.2;color:var(--ink2);text-align:center}
 .nz button{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:7px 6px;font-size:14px;font-weight:700;white-space:nowrap}
 .nz button small{font-weight:600;color:var(--ink2);font-size:12px}
 .nz button.due{border-color:var(--warn);background:var(--warnSoft)}
@@ -200,7 +200,7 @@ const norm=s=>String(s||'').toLowerCase().replace(/\s+/g,' ').trim();
 /* ---------- server (Google Apps Script) ---------- */
 async function api(a,extra,set){
   if(extra&&extra.order&&extra.order.lines)extra={...extra,order:{...extra.order,lines:extra.order.lines.map(({omb,...r})=>r)}};   // 'omb' belgisi faqat shu ilovada
-  if(a!=='list'&&a!=='init'&&!/^x_/.test(a)){for(const k in DAYC)delete DAYC[k];try{localStorage.removeItem('hz_dayc')}catch(e){}}   // yozuvdan keyin ro'yxat keshi eskirgan
+  if(a!=='list'&&a!=='init'&&a!=='namoz'&&!/^x_/.test(a)){for(const k in DAYC)delete DAYC[k];try{localStorage.removeItem('hz_dayc')}catch(e){}}   // yozuvdan keyin ro'yxat keshi eskirgan
   set=set||SET;const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),30000);let r;
   try{r=await fetch(set.url,{method:'POST',body:JSON.stringify(Object.assign({a,pin:set.pin},extra||{})),signal:ctl.signal,cache:'no-store',redirect:'follow'})}   // text/plain — Google skriptiga to'g'ridan-to'g'ri (preflightsiz)
   catch(e){const x=new Error("Internet yo'q yoki server javob bermadi");x.net=true;throw x}
@@ -365,10 +365,10 @@ function boot(){
   $('#whoBtn').onclick=sellerScreen;
   $('#setBtn').onclick=()=>{if(confirm("Ulanish sozlamalari (Google skript manzili va PIN) qayta kiritilsinmi?"))setupScreen()};
   $$('[data-tab]').forEach(b=>b.onclick=()=>{if(saving)return toast('Saqlanmoqda, biroz kuting');openTab(b.dataset.tab);render();if(tab==='today')loadToday();if(tab==='xar')loadXar()});
-  setNet(ONLINE);nzDraw();render()}
+  setNet(ONLINE);nzDraw();nzPull();render()}
 
 /* ---------- Namoz: peshin, asr, shom o'qilganini belgilash ----------
-   Har sotuvchi uchun alohida, faqat shu qurilmada saqlanadi — serverga, hisobotga va Telegramga yuborilmaydi */
+   Sotuvchi ismi bilan serverga yoziladi va admin panelda ko'rinadi (sotuvchiga ham shu aytiladi). Hisobot va Telegramga chiqmaydi */
 const NZ=[['peshin','Peshin'],['asr','Asr'],['shom','Shom']];
 const NZ_OFF={'2026-12-26':['15:19','17:04'],'2026-12-27':['15:20','17:04'],'2026-12-28':['15:20','17:05'],'2026-12-29':['15:21','17:06'],'2026-12-30':['15:22','17:07'],'2026-12-31':['15:23','17:07']};   // rasmiy jadval (Toshkent); keyingi kunlar hisoblanadi
 function nzCalc(ds){const R=Math.PI/180,lat=41.31,lon=69.28,tz=5,D=Date.parse(ds+'T00:00:00Z')/864e5-10957;
@@ -381,22 +381,36 @@ function nzCalc(ds){const R=Math.PI/180,lat=41.31,lon=69.28,tz=5,D=Date.parse(ds
 /* peshin masjidda 13:00 da, lekin vaqti ertaroq kiradi — kirgandan keyin belgilasa bo'ladi */
 const nzTimes=()=>{const d=today(),c=nzCalc(d),o=NZ_OFF[d]||[];return {peshin:'13:00',asr:o[0]||c.asr,shom:o[1]||c.shom,kirdi:c.kirdi}};
 const nzNow=()=>new Date(Date.now()+5*3600e3).toISOString().slice(11,16);
-const nzKey=()=>'hz_namoz_'+SELLER;
+let NZQ=lsGet('hz_nzq',[]);if(!Array.isArray(NZQ))NZQ=[];   // internet yo'qda belgilanganlar navbati
+let NZ_BUSY=false;
+const nzKey=()=>'hz_nz2_'+SELLER;
 const nzAll=()=>{const a=lsGet(nzKey(),{});return a&&typeof a==='object'?a:{}};
-function nzDraw(){const el=$('#hzNz');if(!el)return;const t=nzTimes(),n=nzNow(),d=nzAll()[today()]||{};
+function nzSet(d,k,v){const a=nzAll();a[d]={...a[d],[k]:v};lsSet(nzKey(),a)}
+/* server javobi asos, lekin hali yuborilmagan belgilar ustidan yoziladi */
+function nzTake(seller,kunlar){if(seller!==SELLER)return;const a=kunlar||{};for(const q of NZQ)if(q.seller===seller)a[q.date]={...a[q.date],[q.namoz]:q.vaqt};lsSet(nzKey(),a);nzDraw()}
+async function nzPull(){if(NZQ.length)return nzFlush();const s=SELLER;if(!SET||!s)return;try{const r=await api('namoz',{seller:s});nzTake(s,r.kunlar)}catch(e){}}
+async function nzFlush(){if(NZ_BUSY||!SET)return;NZ_BUSY=true;
+  try{while(NZQ.length){const q=NZQ[0];let r=null;
+    try{r=await api('namoz',{seller:q.seller,belgi:{date:q.date,namoz:q.namoz,vaqt:q.vaqt}})}
+    catch(e){if(e.net||e.temp||e.auth)break;toast('Namoz belgisi yozilmadi: '+e.message,true)}
+    NZQ=NZQ.filter(x=>x!==q);lsSet('hz_nzq',NZQ);if(r)nzTake(q.seller,r.kunlar)}}
+  finally{NZ_BUSY=false;nzDraw()}}
+function nzPut(d,k,v){NZQ=NZQ.filter(x=>!(x.seller===SELLER&&x.date===d&&x.namoz===k)).concat({seller:SELLER,date:d,namoz:k,vaqt:v});lsSet('hz_nzq',NZQ);nzSet(d,k,v);nzDraw();nzFlush()}
+function nzDraw(){const el=$('#hzNz');if(!el)return;const t=nzTimes(),n=nzNow(),T=today(),d=nzAll()[T]||{},w=NZQ.some(q=>q.seller===SELLER);
   const h=NZ.map(([k,nm])=>{const v=d[k],c=v?'done':n>=t[k]?'due':'wait';
-    return `<button type="button" data-nz="${k}" class="${c}" aria-pressed="${!!v}" title="${v?"O'qildi — bekor qilish uchun bosing":"O'qigach bosing"}"><span>${v?'✓':'○'} ${nm}</span><small>${v?esc(v):t[k]}</small></button>`}).join('')+'<button type="button" class="nzh" id="nzH" title="Oxirgi 14 kun">Tarix</button>';
+    return `<button type="button" data-nz="${k}" class="${c}" aria-pressed="${!!v}" title="${v?"O'qildi — vaqtini o'zgartirish uchun bosing":"O'qigach bosing"}"><span>${v?'✓':'○'} ${nm}</span><small>${v?esc(v):t[k]}</small></button>`}).join('')+`<button type="button" class="nzh" id="nzH" title="Oxirgi 14 kun">Tarix</button><span class="nzi">${w?'Belgi hali yuborilmadi — internet qaytganda yuboriladi':"Namoz belgilaringiz admin panelda ko'rinadi"}</span>`;
   if(el._h===h)return;el._h=h;el.innerHTML=h;
   $$('[data-nz]',el).forEach(b=>b.onclick=()=>nzMark(b.dataset.nz));$('#nzH').onclick=nzHist}
-function nzMark(k){const a=nzAll(),T=today(),d=a[T]||{},t=nzTimes(),nm=NZ.find(x=>x[0]===k)[1];
-  if(d[k]){if(!confirm(nm+" belgisi olib tashlansinmi?"))return;delete d[k]}
-  else{if(nzNow()<(k==='peshin'?t.kirdi:t[k]))return toast(nm+' vaqti hali kirmadi',true);d[k]=nzNow();toast(nm+" o'qildi deb belgilandi")}
-  a[T]=d;for(const x of Object.keys(a).sort().slice(0,-90))delete a[x];lsSet(nzKey(),a);nzDraw()}
-function nzHist(){const a=nzAll(),T=today(),since=Object.keys(a).sort()[0]||T,o=document.createElement('div');o.className='ov';let rows='';
+function nzSheet(html){const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="sheet" role="dialog">${html}</div>`;document.body.appendChild(o);o.onclick=e=>{if(e.target===o||e.target.id==='nzX')o.remove()};return o}
+function nzMark(k){const T=today(),v=(nzAll()[T]||{})[k],t=nzTimes(),nm=NZ.find(x=>x[0]===k)[1],min=k==='peshin'?t.kirdi:t[k];
+  if(!v&&nzNow()<min)return toast(nm+' vaqti hali kirmadi',true);
+  const o=nzSheet(`<h3 style="margin:0 0 10px">${nm} · ${esc(SELLER)}</h3><label class="field"><span>Soat nechada o'qidingiz?</span><input type="time" id="nzT" value="${esc(v||nzNow())}"></label><button class="btn pri" id="nzS" style="width:100%">${v?'Saqlash':"O'qidim"}</button>${v?'<button class="btn" id="nzR" style="width:100%;margin-top:8px;color:var(--bad)">Belgini olib tashlash</button>':''}<button class="btn" id="nzX" style="width:100%;margin-top:8px">Yopish</button>`);
+  $('#nzS',o).onclick=()=>{const x=$('#nzT',o).value.slice(0,5);if(!/^\d\d:\d\d$/.test(x))return toast('Vaqtni kiriting',true);if(x<min)return toast(`${nm} vaqti ${min} da kiradi`,true);if(T===today()&&x>nzNow())return toast('Hali bu vaqt kelmadi',true);o.remove();nzPut(T,k,x);toast(`${nm} — ${x} da o'qildi`)};
+  if(v)$('#nzR',o).onclick=()=>{o.remove();nzPut(T,k,'')}}
+function nzHist(){const a=nzAll(),T=today(),since=Object.keys(a).sort()[0]||T;let rows='';
   for(let i=0;i<14;i++){const ds=shiftDay(T,-i);if(ds<since)break;const d=a[ds]||{};rows+=`<tr><td>${ds.slice(8)}.${ds.slice(5,7)}</td>${NZ.map(([k])=>`<td>${d[k]?`<span class="y">✓ ${esc(d[k])}</span>`:'<span class="muted">—</span>'}</td>`).join('')}</tr>`}
-  o.innerHTML=`<div class="sheet"><h3 style="margin:0 0 10px">Namozlar · ${esc(SELLER)}</h3><table class="nzt"><tr><th>Sana</th>${NZ.map(x=>`<th>${x[1]}</th>`).join('')}</tr>${rows}</table><button class="btn" id="nzX" style="width:100%;margin-top:12px">Yopish</button></div>`;
-  document.body.appendChild(o);o.onclick=e=>{if(e.target===o||e.target.id==='nzX')o.remove()}}
-setInterval(nzDraw,20000);
+  nzSheet(`<h3 style="margin:0 0 10px">Namozlar · ${esc(SELLER)}</h3><table class="nzt"><tr><th>Sana</th>${NZ.map(x=>`<th>${x[1]}</th>`).join('')}</tr>${rows}</table><p class="hint">Bu belgilar admin panelda ham ko'rinadi.</p><button class="btn" id="nzX" style="width:100%;margin-top:12px">Yopish</button>`)}
+setInterval(()=>{nzDraw();if(NZQ.length&&!document.hidden)nzFlush()},20000);
 
 /* ---------- Omborchi ombori: ko'rish va buyurtmaga qo'shish ---------- */
 const OMB_URL='https://script.google.com/macros/s/AKfycby5ve51vCnSf5ZXTTQ8n3rqzTJPLj3afI1Bn-qYdq_SiX1O8zJzKBJq47ZOVRkYl7VH/exec';   // Omborchi serveri (ochiq, faqat o'qish)
@@ -847,8 +861,8 @@ let LOOPS=false;
 function loops(){if(LOOPS)return;LOOPS=true;
   setInterval(()=>{if(!document.hidden&&OUT.length)flush()},30000);
   setInterval(()=>{if(!document.hidden&&SET)refresh()},10*60000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SET){flush();if(INIT&&Date.now()-INIT.at>5*60000)refresh()}});
-  addEventListener('online',()=>{if(SET){flush();refresh()}});addEventListener('offline',()=>setNet(false))}
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SET){flush();nzPull();if(INIT&&Date.now()-INIT.at>5*60000)refresh()}});
+  addEventListener('online',()=>{if(SET){flush();refresh();nzFlush()}});addEventListener('offline',()=>setNet(false))}
 async function refresh(){try{await loadInit();const c=$('#zCat');if(c)c.innerHTML=catInfo();if(tab==='new'&&!busyInput()&&$('#zQ')&&!$('#zQ').value)render();else if(tab==='new')updTotals()}
   catch(e){if(e.net)setNet(false);else if(e.auth)setupScreen(e.message)}}
 async function start(){
